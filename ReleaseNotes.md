@@ -2,6 +2,27 @@
 
 ***🇬🇧 English** · [🇫🇷 Français](ReleaseNotes.fr.md)*
 
+## v2.2.4 — 2026 (Bastien1307, Claude)
+
+- **kWh counters: daily total fixed.** In the **Counters** tab, today's
+  consumption was wrong (often 0) while the **Devices** tab showed the correct
+  total. Root cause: the **local** and the **cloud** expose two **different**
+  totalisers — the cloud lags behind (the unit only pushes its data to MELCloud
+  at intervals) and the local one is rounded to the hectowatt-hour. Both were
+  written to the same device, so every cloud reading made the counter go
+  **backwards**; Domoticz derives the daily total from the counter's increase,
+  which a backwards step wipes out.
+- **A single source per air conditioner.** The **local takes priority**: as long
+  as it answers, it owns the counter and the cloud does not touch it. The cloud
+  only feeds units the local does not serve (cloud-only setup, unreachable Wi-Fi
+  adapter). No more alternating between two counters.
+- **Monotonic counter.** The plugin no longer publishes a raw reading but a
+  **running total**, to which only the **active source's increases** are added.
+  Switching source merely sets a new reference: no jump, no gap in consumption.
+- **Safety net.** No write can be lower than the total already stored — a plugin
+  restart or a newly added unit can no longer push a counter backwards. A unit
+  **without an energy meter** (0 Wh) no longer overwrites the existing total.
+
 ## v2.2.3 — 2026 (Bastien1307, Claude)
 
 - **Full unification of log prefixes.** Every line now states its

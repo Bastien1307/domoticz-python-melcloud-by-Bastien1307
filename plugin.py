@@ -3,6 +3,20 @@
 # Version: 2.2.3
 #
 # Release Notes:
+# v2.2.4 : Compteurs kWh : correction du total journalier faux dans l'onglet
+#          Compteurs (alors que l'onglet Devices affichait le bon total). Le
+#          local et le cloud exposent DEUX totalisateurs distincts (le cloud est
+#          en retard, l'unité ne pousse ses données à MELCloud que par intervalles ;
+#          le local est arrondi à l'hectowatt-heure). Les deux écrivaient dans le
+#          même device : chaque relevé cloud faisait RECULER le compteur, ce qui
+#          casse le calcul du delta journalier par Domoticz. Désormais : source
+#          unique par clim (le LOCAL est prioritaire, le cloud n'alimente que les
+#          clims qu'il ne sert pas) et compteur monotone — on n'expose plus un
+#          relevé brut mais un cumul auquel on n'ajoute que les progressions de
+#          la source active. Un changement de source repose une référence sans
+#          produire ni saut ni trou. Garde-fou final : jamais d'écriture inférieure
+#          au cumul déjà en base (redémarrage du plugin, clim ajoutée). Une clim
+#          sans compteur (0 Wh) n'écrase plus le cumul existant.
 # v2.2.3 : Uniformisation COMPLÈTE des préfixes de logs. Chaque ligne annonce
 #          désormais sa source/nature : « Cloud : », « Local : », « Cache : »,
 #          « Icônes : », « Action : » (commande venue de Domoticz, sens
@@ -106,7 +120,7 @@
 #          Usefull if you use your Mitsubishi remote
 # v0.1   : Initial release
 """
-<plugin key="MELCloud" version="2.2.3" name="MELCloud plugin" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="http://www.domoticz.com/wiki/Plugins/MELCloud.html" externallink="http://www.melcloud.com">
+<plugin key="MELCloud" version="2.2.4" name="MELCloud plugin" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="http://www.domoticz.com/wiki/Plugins/MELCloud.html" externallink="http://www.melcloud.com">
     <params>
         <param field="Username" label="Email" width="200px" required="true" />
         <param field="Password" label="Password" width="200px" required="true" password="true"/>
@@ -857,11 +871,11 @@ class BasePlugin:
                     for unit in self.list_units:
                         if unit['id'] == did:
                             d = dev.get("Device", {})
-                            if d.get("HasEnergyConsumedMeter"):
-                                try:
-                                    unit['energy_wh'] = float(d.get("CurrentEnergyConsumed") or 0)
-                                except Exception:
-                                    pass
+                            # Source de SECOURS : si le local sert cette clim, on
+                            # ignore le relevé cloud (plus vieux, autre origine).
+                            # L'alimenter aussi ferait reculer le compteur.
+                            if d.get("HasEnergyConsumedMeter") and not self._unit_local_healthy(unit):
+                                self._energy_feed(unit, d.get("CurrentEnergyConsumed") or 0, 'cloud')
                             break
                 self._sync_energy_devices()
             else:
@@ -1264,8 +1278,10 @@ class BasePlugin:
         finally:
             unit['_src'] = None
         # Énergie/puissance locales -> compteurs kWh (Wh cumulés + W instantanés).
+        # Le local est prioritaire : tant qu'il répond, il est la source du
+        # compteur et le cloud n'y touche pas (voir _energy_feed).
         if state.get('energy_wh') is not None:
-            unit['energy_wh'] = state['energy_wh']
+            self._energy_feed(unit, state['energy_wh'], 'local')
         unit['power_w'] = state.get('power_w') or 0
         self._sync_energy_devices()
 
@@ -1363,10 +1379,17 @@ class BasePlugin:
         # Compteurs kWh : création si absents (installs neuves ET existantes)
         # puis renseignement des valeurs déjà connues via ListDevices.
         self._ensure_energy_devices()
+        # Graine cloud posée à la découverte : elle n'amorce le compteur que
+        # pour les clims que le local ne sert pas. Pour les autres, le premier
+        # heartbeat local fera l'amorçage avec la bonne source.
+        for u in self.list_units:
+            seed = u.pop('energy_seed', None)
+            if seed and not self._unit_local_healthy(u):
+                self._energy_feed(u, seed, 'cloud')
         # sync_energy=False sur le chemin « cache seul » (cloud coupé au démarrage) :
-        # le cache ne stocke PAS energy_wh, donc synchroniser écrirait 0 Wh et
+        # le cache ne stocke PAS l'énergie, donc synchroniser écrirait 0 Wh et
         # écraserait les compteurs cumulés en base. On laisse le LOCAL renseigner
-        # les vraies valeurs (power_w/energy_wh) au premier heartbeat local.
+        # les vraies valeurs (power_w/énergie) au premier heartbeat local.
         if sync_energy:
             self._sync_energy_devices()
         self._ensure_lock_devices()
@@ -1475,11 +1498,20 @@ class BasePlugin:
         melcloud_unit['idoffset'] = idoffset
         # Énergie (Wh) et SN du groupe extérieur, pour les compteurs kWh.
         # CurrentEnergyConsumed n'existe que dans ListDevices (pas dans Device/Get).
+        # Le relevé cloud n'est ici qu'une GRAINE : les devices n'existent pas
+        # encore et on ne sait pas si le local prendra la main. Il est consommé
+        # par melcloud_create_units, une fois les compteurs créés.
         dev = device.get("Device", {})
         try:
-            melcloud_unit['energy_wh'] = float(dev.get("CurrentEnergyConsumed") or 0) if dev.get("HasEnergyConsumedMeter") else 0.0
+            melcloud_unit['energy_seed'] = float(dev.get("CurrentEnergyConsumed") or 0) if dev.get("HasEnergyConsumedMeter") else 0.0
         except Exception:
-            melcloud_unit['energy_wh'] = 0.0
+            melcloud_unit['energy_seed'] = 0.0
+        # État du compteur monotone (voir _energy_feed) : source active, dernier
+        # brut lu de cette source, cumul exposé à Domoticz.
+        melcloud_unit['energy_wh'] = 0.0
+        melcloud_unit['energy_src'] = None
+        melcloud_unit['energy_ref'] = None
+        melcloud_unit['energy_total'] = None
         melcloud_unit['outdoor_sn'] = None
         melcloud_unit['model'] = None   # modèle unité intérieure (ex. MFZ-KT25VG)
         for u in dev.get("Units", []):
@@ -1551,29 +1583,102 @@ class BasePlugin:
                 Domoticz.Device(Name=tr("Outdoor group") + " " + str(sn) + " - " + tr("Consumption"), Unit=u_out,
                                 TypeName="kWh", Used=1).Create()
 
+    def _energy_slot(self, unit):
+        # Unit Domoticz du compteur kWh intérieur de cette clim.
+        return self.ENERGY_UNIT_INDOOR_BASE + unit['idoffset'] // len(self.list_switchs)
+
+    @staticmethod
+    def _device_energy_wh(u):
+        # Énergie (Wh) actuellement en base pour un compteur kWh : 2e champ de
+        # sValue ("puissance;énergie"). None si le device n'existe pas / illisible.
+        if u not in Devices:
+            return None
+        try:
+            return float(str(Devices[u].sValue).split(';')[1])
+        except Exception:
+            return None
+
+    def _energy_feed(self, unit, raw_wh, src):
+        # Alimente le compteur d'une clim depuis UNE source ('local' ou 'cloud').
+        #
+        # Le local et le cloud exposent deux totalisateurs distincts : le cloud
+        # est en retard (l'unité pousse ses données à MelCloud à son rythme) et
+        # le local est arrondi à l'hectowatt-heure. Écrire les deux dans le même
+        # device faisait reculer le compteur à chaque relevé cloud, ce qui casse
+        # le total journalier calculé par Domoticz (onglet Compteurs à 0 alors
+        # que l'onglet Devices affiche le bon total).
+        #
+        # Règle : on n'expose jamais un brut, seulement un cumul (energy_total)
+        # auquel on ajoute les SEULES progressions de la source active. Un
+        # changement de source ne fait que reposer une référence : aucun saut,
+        # aucun trou. Le cumul est monotone par construction.
+        try:
+            raw = float(raw_wh)
+        except (TypeError, ValueError):
+            return
+        if raw <= 0:
+            # Pas de compteur sur cette unité (ou relevé absent) : ne rien
+            # écrire plutôt qu'écraser un cumul existant avec 0.
+            return
+        prev_src = unit.get('energy_src')
+        prev_ref = unit.get('energy_ref')
+        unit['energy_wh'] = raw          # dernier brut, à titre informatif
+        unit['energy_src'] = src
+        unit['energy_ref'] = raw
+        if unit.get('energy_total') is None:
+            # Première alimentation : on reprend le cumul déjà en base pour ne
+            # pas casser l'historique au redémarrage du plugin. Device tout
+            # neuf (ou vide) -> on adopte le brut comme point de départ.
+            base = self._device_energy_wh(self._energy_slot(unit))
+            unit['energy_total'] = base if base else raw
+            Domoticz.Debug("Énergie : {} initialisée à {:.0f} Wh (source {}, brut {:.0f})".format(
+                unit.get('name'), unit['energy_total'], src, raw))
+            return
+        if src != prev_src or prev_ref is None:
+            Domoticz.Log("Énergie : {} bascule sur la source {} (brut {:.0f} Wh) — "
+                         "nouvelle référence, cumul inchangé ({:.0f} Wh)".format(
+                             unit.get('name'), src, raw, unit['energy_total']))
+            return
+        delta = raw - prev_ref
+        if delta > 0:
+            unit['energy_total'] += delta
+
     def _sync_energy_devices(self):
         # Met à jour les compteurs kWh : intérieur par clim + somme par groupe
         # extérieur. sValue "puissance;énergie" (W;Wh). La puissance instantanée
         # vient du LOCAL (power_w) ; le cloud ne la fournit pas (0).
-        # Dirty-check via _update_if_changed.
-        block = len(self.list_switchs)
+        # L'énergie écrite est le cumul monotone construit par _energy_feed,
+        # jamais un relevé brut. Dirty-check via _update_if_changed.
         outdoor_totals = {}
         outdoor_watts = {}
         for unit in self.list_units:
-            idx = unit['idoffset'] // block
-            wh = float(unit.get('energy_wh') or 0)
             watts = int(unit.get('power_w') or 0)
-            u_in = self.ENERGY_UNIT_INDOOR_BASE + idx
-            if u_in in Devices:
-                self._update_if_changed(Devices[u_in], 0, "{};{:.0f}".format(watts, wh))
+            total = unit.get('energy_total')
             sn = unit.get('outdoor_sn') or "?"
-            outdoor_totals[sn] = outdoor_totals.get(sn, 0.0) + wh
             outdoor_watts[sn] = outdoor_watts.get(sn, 0) + watts
+            if total is None:
+                # Aucune source n'a encore parlé pour cette clim : on ne touche
+                # ni à son compteur ni à celui de son groupe extérieur.
+                continue
+            outdoor_totals[sn] = outdoor_totals.get(sn, 0.0) + total
+            self._write_energy(self._energy_slot(unit), watts, total)
         for j, sn in enumerate(self._outdoor_order()):
-            u_out = self.ENERGY_UNIT_OUTDOOR_BASE + j
-            if u_out in Devices:
-                self._update_if_changed(Devices[u_out], 0, "{};{:.0f}".format(
-                    outdoor_watts.get(sn, 0), outdoor_totals.get(sn, 0.0)))
+            if sn not in outdoor_totals:
+                continue
+            self._write_energy(self.ENERGY_UNIT_OUTDOOR_BASE + j,
+                               outdoor_watts.get(sn, 0), outdoor_totals[sn])
+
+    def _write_energy(self, u, watts, wh):
+        # Écrit un compteur kWh avec un dernier garde-fou : ne jamais publier
+        # une énergie inférieure à celle déjà en base. Couvre les cas où l'état
+        # en mémoire repart de zéro (redémarrage du plugin, clim ajoutée) alors
+        # que Domoticz, lui, a gardé le cumul.
+        if u not in Devices:
+            return
+        base = self._device_energy_wh(u)
+        if base is not None and wh < base:
+            wh = base
+        self._update_if_changed(Devices[u], 0, "{};{:.0f}".format(watts, wh))
 
     def melcloud_set_json(self, unit, flag):
         # S'assurer qu'on a des types propres

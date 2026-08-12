@@ -2,6 +2,29 @@
 
 *[🇬🇧 English](ReleaseNotes.md) · **🇫🇷 Français***
 
+## v2.2.4 — 2026 (Bastien1307, Claude)
+
+- **Compteurs kWh : total journalier corrigé.** Dans l'onglet **Compteurs**, la
+  consommation du jour était fausse (souvent 0) alors que l'onglet **Devices**
+  affichait le bon total. Cause : le **local** et le **cloud** exposent deux
+  totalisateurs **distincts** — le cloud est en retard (l'unité ne pousse ses
+  données à MELCloud que par intervalles) et le local est arrondi à
+  l'hectowatt-heure. Les deux écrivaient dans le même device, si bien que chaque
+  relevé cloud faisait **reculer** le compteur ; or Domoticz calcule le total du
+  jour à partir de la progression du compteur, qu'un recul met à zéro.
+- **Une seule source par climatisation.** Le **local est prioritaire** : tant
+  qu'il répond, il est la source du compteur et le cloud n'y touche pas. Le
+  cloud n'alimente que les clims que le local ne sert pas (installation en cloud
+  seul, module Wi-Fi injoignable). Plus d'alternance entre deux compteurs.
+- **Compteur monotone.** On n'expose plus un relevé brut mais un **cumul**,
+  auquel on n'ajoute que les **progressions de la source active**. Un changement
+  de source repose simplement une nouvelle référence : ni saut, ni trou dans la
+  consommation.
+- **Garde-fou.** Aucune écriture ne peut être inférieure au cumul déjà en base —
+  un redémarrage du plugin ou l'ajout d'une clim ne peut plus faire reculer un
+  compteur. Une clim **sans compteur de consommation** (0 Wh) n'écrase plus le
+  cumul existant.
+
 ## v2.2.3 — 2026 (Bastien1307, Claude)
 
 - **Uniformisation complète des préfixes de logs.** Chaque ligne annonce
