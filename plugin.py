@@ -837,7 +837,7 @@ class BasePlugin:
                         unit['set_temp'] = set_temp
                         unit['set_fan'] = response['SetFanSpeed']
                         unit['vaneH'] = response['VaneHorizontal']
-                        unit['vaneV'] = response['VaneVertical']
+                        unit['vaneV'] = self._clamp_vaneV(unit, response['VaneVertical'])
                         unit['next_comm'] = False
                         Domoticz.Debug("Cloud : infos unité (heartbeat) : "+str(unit))
                         self.domoticz_sync_switchs(unit)
@@ -986,10 +986,17 @@ class BasePlugin:
             Devices[Unit].Update(nValue=Devices[Unit].nValue, sValue=str(Level), Image=image)
         elif switch_type == 'Vane Vertical':
             flag = 16
-            current_unit['vaneV'] = self.domoticz_levels['vaneV'][str(Level)]
+            vaneV = self._clamp_vaneV(current_unit, self.domoticz_levels['vaneV'][str(Level)])
+            if vaneV != self.domoticz_levels['vaneV'][str(Level)]:
+                # Position 5 demandée sur une console : on retombe sur la 4 et on
+                # aligne le sélecteur tout de suite, sinon la synchro suivante le
+                # ferait sauter tout seul.
+                Level = 30
+                Domoticz.Log("Action : {} est une console (4 positions), vanne verticale ramenée de 5 à 4.".format(current_unit['name']))
+            current_unit['vaneV'] = vaneV
             pic_map = 'vaneVConsole_pic' if self._is_console(current_unit) else 'vaneV_pic'
             image = self.domoticz_levels[pic_map].get(str(Level), 7)
-            Domoticz.Debug("Action : changement de vanne verticale à {0} pour {1}".format(self.domoticz_levels['vaneV'][str(Level)], current_unit['name']))
+            Domoticz.Debug("Action : changement de vanne verticale à {0} pour {1}".format(vaneV, current_unit['name']))
             Devices[Unit].Update(nValue=Devices[Unit].nValue, sValue=str(Level), Image=image)
         else:
             Domoticz.Log("Action : device introuvable")
@@ -1195,6 +1202,19 @@ class BasePlugin:
             return model.startswith('MFZ')
         return unit.get('name') == "Clim Chambre"
 
+    @classmethod
+    def _clamp_vaneV(cls, unit, vane):
+        # Les consoles au sol (MFZ*) n'ont que 4 positions de vanne verticale,
+        # mais MELCloud expose le même sélecteur 1..5 pour tous les modèles.
+        # On rabat donc 5 sur 4, aussi bien à l'envoi (commande utilisateur)
+        # qu'à la lecture (état venu du cloud ou de l'appli Mitsubishi).
+        try:
+            if int(vane) == 5 and cls._is_console(unit):
+                return 4
+        except (TypeError, ValueError):
+            pass
+        return vane
+
     @staticmethod
     def _round_remote_temp(temp, op_mode):
         # La clim encode la température par pas de 0,5° (les dixièmes sont
@@ -1267,7 +1287,7 @@ class BasePlugin:
         unit['set_temp'] = state['set_temp']
         unit['set_fan'] = state['set_fan']
         unit['vaneH'] = state['vaneH']
-        unit['vaneV'] = state['vaneV']
+        unit['vaneV'] = self._clamp_vaneV(unit, state['vaneV'])
         if state.get('room_temp') is not None:
             unit['room_temp'] = state['room_temp']
         unit['next_comm'] = False
