@@ -33,7 +33,12 @@ fallback**.
 - **Bundled icons** (`icons/*.zip`): installed and linked by name at startup —
   nothing to upload by hand.
 - Floor-console (`MFZ*` models) vs wall-split detection, so vane icons match the
-  actual hardware.
+  actual hardware — and so does the **vertical vane**: a console only has 4
+  positions, so its selector is created without the "5". On an earlier install
+  the selector keeps its 5 positions (Domoticz cannot remove a level from an
+  existing device) and position 5 is folded back onto 4; you may delete the "5"
+  row by hand by editing the device — the plugin reads the actual levels and
+  adapts.
 
 ## Installation
 

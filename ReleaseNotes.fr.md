@@ -30,6 +30,13 @@
   sur un sélecteur à sept entrées, `Swing` reste au niveau 50 et `Auto` au 60 ;
   sur un sélecteur à six, ils sont aux niveaux 40 et 50. Vos scripts existants
   ne sont pas affectés.
+- **Retirer le « 5 » sur une console déjà installée (facultatif).** Le plugin
+  s'appuyant sur les niveaux du device, vous pouvez le faire vous-même :
+  *Configuration → Matériel → Devices*, éditer le sélecteur
+  *&lt;nom&gt; - Vane Vertical* et supprimer la ligne « 5 ». Domoticz renumérote
+  les niveaux restants, et le plugin suit sans rien de plus à faire — pas besoin
+  de supprimer le device ni de perdre son historique. Le sélecteur peut afficher
+  une position incohérente jusqu'à la synchronisation suivante, qui la recale.
 - **Et si on choisit quand même « 5 ».** Sur un sélecteur hérité à sept entrées,
   c'est toujours possible : la commande part en position 4 et le sélecteur
   revient immédiatement sur « 4 », avec une ligne de log qui l'explique. Un

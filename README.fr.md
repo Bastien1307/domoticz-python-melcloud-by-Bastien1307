@@ -35,7 +35,12 @@ secours**.
 - **Icônes embarquées** (`icons/*.zip`) : installées/reliées automatiquement
   par nom au démarrage — rien à uploader à la main.
 - Détection console au sol (modèles `MFZ*`) vs split mural pour les icônes de
-  vane adaptées.
+  vane adaptées, et pour la **vanne verticale** : une console n'a que 4
+  positions, son sélecteur est donc créé sans le « 5 ». Sur une installation
+  antérieure, le sélecteur garde ses 5 positions (Domoticz ne sait pas retirer
+  un niveau d'un device existant) et la position 5 est rabattue sur la 4 ; vous
+  pouvez supprimer la ligne « 5 » à la main en éditant le device, le plugin lit
+  les niveaux réels et s'y adapte.
 
 ## Installation
 

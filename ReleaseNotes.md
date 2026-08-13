@@ -29,6 +29,13 @@
   seven-entry selector `Swing` stays at level 50 and `Auto` at 60; on a
   six-entry one they sit at levels 40 and 50. Your existing scripts are
   unaffected.
+- **Removing the "5" on an already-installed console (optional).** Since the
+  plugin follows the device's levels, you can do it yourself: *Setup → Hardware
+  → Devices*, edit the *&lt;name&gt; - Vane Vertical* selector and delete the "5"
+  row. Domoticz renumbers the remaining levels and the plugin follows along,
+  with nothing else to do — no need to delete the device or lose its history.
+  The selector may show an inconsistent position until the next sync, which
+  realigns it.
 - **And if you do pick "5".** On a legacy seven-entry selector it is still
   possible: the command is sent as position 4 and the selector snaps back to "4"
   right away, with a log line explaining it. A selector left on "5" moves to "4"
