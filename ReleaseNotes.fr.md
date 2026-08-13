@@ -2,6 +2,41 @@
 
 *[🇬🇧 English](ReleaseNotes.md) · **🇫🇷 Français***
 
+## v2.2.5 — 2026 (Bastien1307, Claude)
+
+- **Icônes de balayage : faute de frappe corrigée.** Les trois icônes de position
+  « Swing » portaient un nom de base fautif — `ClimGaucheDroiteOcillation`,
+  `ClimHautBasOcillation`, `ClimVerticaleOcillation` — au lieu de
+  **Oscillation**. Nom, archive et images internes sont désormais corrects.
+- **Mise à jour d'une installation existante.** Les anciennes icônes ne sont pas
+  reconnues sous leur nouveau nom : le plugin charge donc les nouvelles au
+  démarrage, et les devices basculent dessus tout seuls (l'icône est réaffectée
+  à chaque synchronisation, aucun identifiant n'est figé). Les trois anciennes
+  restent en base, **orphelines** ; elles se suppriment à la main dans
+  *Configuration → Plus d'options → Icônes personnalisées*. Rien d'autre à faire.
+- **Consoles au sol (MFZ\*) : vanne verticale limitée à 4 positions.** MELCloud
+  ne distingue pas les consoles des autres modèles et propose le même sélecteur
+  `1..5` à tout le monde, alors qu'une console n'a que **4** positions
+  physiques. La position **5 est désormais rabattue sur la 4**, à l'envoi comme
+  à la lecture (cloud, unité en local, appli Mitsubishi). Les autres modèles ne
+  sont pas touchés et conservent leurs 5 positions.
+- **Nouvelles installations : le « 5 » disparaît.** Le device de vanne verticale
+  d'une console est désormais créé avec **six** entrées — `1|2|3|4|Swing|Auto` —
+  au lieu de sept. Plus de position fantôme dans l'interface.
+- **Installations existantes : rien ne bouge.** Domoticz ne permet pas de
+  retirer un niveau d'un device déjà créé, et le plugin ne touche pas à ce qui
+  existe. Les deux géométries coexistent donc : le plugin lit les niveaux du
+  device **réel** et en déduit son mapping, au lieu de le supposer. Concrètement,
+  sur un sélecteur à sept entrées, `Swing` reste au niveau 50 et `Auto` au 60 ;
+  sur un sélecteur à six, ils sont aux niveaux 40 et 50. Vos scripts existants
+  ne sont pas affectés.
+- **Et si on choisit quand même « 5 ».** Sur un sélecteur hérité à sept entrées,
+  c'est toujours possible : la commande part en position 4 et le sélecteur
+  revient immédiatement sur « 4 », avec une ligne de log qui l'explique. Un
+  sélecteur resté sur « 5 » se replacera sur « 4 » à la première synchronisation.
+  Attention si vous pilotez une console par script : la commande est acceptée,
+  mais la valeur **relue** sera celle de la position 4.
+
 ## v2.2.4 — 2026 (Bastien1307, Claude)
 
 - **Compteurs kWh : total journalier corrigé.** Dans l'onglet **Compteurs**, la

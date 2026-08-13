@@ -2,6 +2,39 @@
 
 ***🇬🇧 English** · [🇫🇷 Français](ReleaseNotes.fr.md)*
 
+## v2.2.5 — 2026 (Bastien1307, Claude)
+
+- **Swing icons: typo fixed.** The three "Swing" position icons had a misspelled
+  base name — `ClimGaucheDroiteOcillation`, `ClimHautBasOcillation`,
+  `ClimVerticaleOcillation` — instead of **Oscillation**. Name, archive and
+  inner images are now correct.
+- **Upgrading an existing install.** The old icons are not recognised under the
+  new name, so the plugin loads the new ones at startup and the devices switch
+  over on their own (the icon is reassigned on every sync, no ID is hard-coded).
+  The three old ones stay in the database, **orphaned**; remove them by hand in
+  *Setup → More Options → Custom Icons*. Nothing else to do.
+- **Floor consoles (MFZ\*): vertical vane limited to 4 positions.** MELCloud
+  does not tell consoles apart from other models and offers everyone the same
+  `1..5` selector, while a console only has **4** physical positions. Position
+  **5 is now folded back onto 4**, both when sending and when reading (cloud,
+  unit over LAN, Mitsubishi app). Other models are untouched and keep their 5
+  positions.
+- **New installs: the "5" is gone.** A console's vertical vane device is now
+  created with **six** entries — `1|2|3|4|Swing|Auto` — instead of seven. No
+  more phantom position in the UI.
+- **Existing installs: nothing moves.** Domoticz cannot remove a level from an
+  already-created device, and the plugin does not touch what exists. Both
+  geometries therefore coexist: the plugin reads the **actual** device's levels
+  and derives its mapping from them instead of assuming one. In practice, on a
+  seven-entry selector `Swing` stays at level 50 and `Auto` at 60; on a
+  six-entry one they sit at levels 40 and 50. Your existing scripts are
+  unaffected.
+- **And if you do pick "5".** On a legacy seven-entry selector it is still
+  possible: the command is sent as position 4 and the selector snaps back to "4"
+  right away, with a log line explaining it. A selector left on "5" moves to "4"
+  at the first sync. Note if you drive a console from a script: the command is
+  accepted, but the value you **read back** will be that of position 4.
+
 ## v2.2.4 — 2026 (Bastien1307, Claude)
 
 - **kWh counters: daily total fixed.** In the **Counters** tab, today's

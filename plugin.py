@@ -1,8 +1,22 @@
 # MELCloud Plugin
 # Author: Gysmo/schurgan/Dalonsic/ChatGPT/Claude/Bastien1307, 07.2026
-# Version: 2.2.3
+# Version: 2.2.5
 #
 # Release Notes:
+# v2.2.5 : Icônes : correction de la faute « Ocillation » -> « Oscillation » dans
+#          les noms de base des 3 icônes de balayage (ClimGaucheDroite,
+#          ClimHautBas, ClimVerticale). Les anciennes icônes restent en base chez
+#          les installations existantes : elles deviennent orphelines et peuvent
+#          être supprimées à la main.
+#          Consoles au sol (MFZ*) : la vanne verticale n'a que 4 positions alors
+#          que MELCloud expose le même sélecteur 1..5 pour tous les modèles. Le
+#          device d'une console est désormais créé avec 6 entrées
+#          (1|2|3|4|Swing|Auto). Domoticz ne sachant pas retirer un niveau d'un
+#          device existant, les deux géométries coexistent : le mapping est
+#          déduit des LevelNames du device réel (_vaneV_levels) au lieu d'être
+#          supposé. Sur un sélecteur hérité à 7 entrées, la position 5 est
+#          rabattue sur la 4, à l'envoi comme à la lecture (cloud, local,
+#          appli Mitsubishi).
 # v2.2.4 : Compteurs kWh : correction du total journalier faux dans l'onglet
 #          Compteurs (alors que l'onglet Devices affichait le bon total). Le
 #          local et le cloud exposent DEUX totalisateurs distincts (le cloud est
@@ -120,7 +134,7 @@
 #          Usefull if you use your Mitsubishi remote
 # v0.1   : Initial release
 """
-<plugin key="MELCloud" version="2.2.4" name="MELCloud plugin" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="http://www.domoticz.com/wiki/Plugins/MELCloud.html" externallink="http://www.melcloud.com">
+<plugin key="MELCloud" version="2.2.5" name="MELCloud plugin" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="http://www.domoticz.com/wiki/Plugins/MELCloud.html" externallink="http://www.melcloud.com">
     <params>
         <param field="Username" label="Email" width="200px" required="true" />
         <param field="Password" label="Password" width="200px" required="true" password="true"/>
@@ -193,6 +207,7 @@
 </plugin>
 """
 
+import base64
 import math
 import os
 import sys
@@ -304,12 +319,16 @@ class BasePlugin:
     domoticz_levels["mode_pic"] = {"0": 9, "10": 15, "20": 16, "30": 7, "40": 11, "50": 9}
     domoticz_levels["fan"] = {"0": 1, "10": 2, "20": 3, "30": 4, "40": 5, "50": 0, "60": 1}
     domoticz_levels["vaneH"] = {"0": 1, "10": 2, "20": 3, "30": 4, "40": 5, "50": 12, "60": 0}
-    domoticz_levels["vaneV"] = {"0": 1, "10": 2, "20": 3, "30": 4, "40": 5, "50": 7, "60": 0}
+    # Pas de table "vaneV" ici : le sélecteur de vanne verticale n'a pas la même
+    # géométrie pour tous les modèles (console au sol = 4 positions), le mapping
+    # est donc calculé par unité — voir _vaneV_levels().
     # Icônes fan/vanes : AUCUN ID en dur — résolus PAR NOM depuis le pack
     # embarqué <Base>.zip (un par icône) par _ensure_icons() à chaque démarrage
     # (Images[base].ID, voir ICON_BASES). Valeur 7 = icône standard Domoticz,
     # repli visible si le pack n'a pas pu être chargé (message dans le log).
-    # vaneVConsole_pic = variante CONSOLE AU SOL (modèles MFZ*).
+    # vaneVConsole_pic = variante CONSOLE AU SOL (modèles MFZ*). Ces deux tables
+    # ne servent plus qu'à faire charger les zips par _ensure_icons() : l'icône
+    # de vanne verticale est résolue par nom, à la volée, par _vaneV_icon_id().
     domoticz_levels["fan_pic"] = {"0": 7, "10": 7, "20": 7, "30": 7, "40": 7, "50": 7}
     domoticz_levels["vaneH_pic"] = {"0": 7, "10": 7, "20": 7, "30": 7, "40": 7, "50": 7, "60": 7}
     domoticz_levels["vaneV_pic"] = {"0": 7, "10": 7, "20": 7, "30": 7, "40": 7, "50": 7, "60": 7}
@@ -986,16 +1005,16 @@ class BasePlugin:
             Devices[Unit].Update(nValue=Devices[Unit].nValue, sValue=str(Level), Image=image)
         elif switch_type == 'Vane Vertical':
             flag = 16
-            vaneV = self._clamp_vaneV(current_unit, self.domoticz_levels['vaneV'][str(Level)])
-            if vaneV != self.domoticz_levels['vaneV'][str(Level)]:
-                # Position 5 demandée sur une console : on retombe sur la 4 et on
-                # aligne le sélecteur tout de suite, sinon la synchro suivante le
-                # ferait sauter tout seul.
+            demande = self._vaneV_levels(current_unit).get(str(Level), self.VANEV_AUTO)
+            vaneV = self._clamp_vaneV(current_unit, demande)
+            if vaneV != demande:
+                # Position 5 demandée sur une console (device hérité à 7 niveaux) :
+                # on retombe sur la 4 et on aligne le sélecteur tout de suite,
+                # sinon la synchro suivante le ferait sauter tout seul.
                 Level = 30
                 Domoticz.Log("Action : {} est une console (4 positions), vanne verticale ramenée de 5 à 4.".format(current_unit['name']))
             current_unit['vaneV'] = vaneV
-            pic_map = 'vaneVConsole_pic' if self._is_console(current_unit) else 'vaneV_pic'
-            image = self.domoticz_levels[pic_map].get(str(Level), 7)
+            image = self._vaneV_icon_id(current_unit, Level)
             Domoticz.Debug("Action : changement de vanne verticale à {0} pour {1}".format(vaneV, current_unit['name']))
             Devices[Unit].Update(nValue=Devices[Unit].nValue, sValue=str(Level), Image=image)
         else:
@@ -1202,12 +1221,90 @@ class BasePlugin:
             return model.startswith('MFZ')
         return unit.get('name') == "Clim Chambre"
 
+    # --- Vanne verticale : sélecteur à géométrie variable -----------------------
+    # Les consoles au sol (MFZ*) n'ont que 4 positions, les autres modèles 5,
+    # alors que MELCloud expose le même sélecteur 1..5 à tout le monde. Les
+    # devices créés à partir de la v2.2.5 pour une console n'ont donc que
+    # 6 entrées (1|2|3|4|Swing|Auto) au lieu de 7. Comme Domoticz ne permet pas
+    # de retirer un niveau d'un device existant, les deux géométries coexistent :
+    # on lit les LevelNames du device RÉEL et on en déduit le mapping, plutôt
+    # que de supposer laquelle est en place.
+    VANEV_SWING = 7
+    VANEV_AUTO = 0
+
+    @classmethod
+    def _vaneV_device_unit(cls, unit):
+        return cls.list_switchs[4]["id"] + unit["idoffset"]
+
+    @classmethod
+    def _vaneV_level_names(cls, unit):
+        # Renvoie la liste des libellés du sélecteur, ou None si illisible.
+        # Selon les versions de Domoticz, LevelNames arrive en clair ou en base64.
+        try:
+            options = Devices[cls._vaneV_device_unit(unit)].Options or {}
+        except Exception:
+            return None
+        raw = options.get("LevelNames", "")
+        if not raw:
+            return None
+        if "|" not in raw:
+            try:
+                raw = base64.b64decode(raw).decode("utf-8")
+            except Exception:
+                return None
+        return raw.split("|")
+
+    @classmethod
+    def _vaneV_positions(cls, unit):
+        # Nombre de positions NUMÉROTÉES du sélecteur en place (hors Swing/Auto).
+        names = cls._vaneV_level_names(unit)
+        if names is not None and len(names) == 6:
+            return 4
+        return 5
+
+    @classmethod
+    def _vaneV_levels(cls, unit):
+        # level Domoticz -> valeur MELCloud, calqué sur le device en place.
+        positions = cls._vaneV_positions(unit)
+        levels = {str(i * 10): i + 1 for i in range(positions)}
+        levels[str(positions * 10)] = cls.VANEV_SWING
+        levels[str((positions + 1) * 10)] = cls.VANEV_AUTO
+        return levels
+
+    @classmethod
+    def _vaneV_icon_base(cls, unit, level):
+        console = cls._is_console(unit)
+        family = "ClimVerticale" if console else "ClimHautBas"
+        positions = cls._vaneV_positions(unit)
+        try:
+            rank = int(level) // 10
+        except (TypeError, ValueError):
+            return None
+        if rank < positions:
+            # Console restée sur un device 7 niveaux : pas d'icône « 5 », on
+            # réutilise celle de la 4e position (la vanne y est de toute façon).
+            return family + str(min(rank + 1, 4 if console else 5))
+        if rank == positions:
+            return family + "Oscillation"
+        if rank == positions + 1:
+            return family + "Auto"
+        return None
+
+    def _vaneV_icon_id(self, unit, level):
+        # 7 = icône standard Domoticz, repli si le pack n'a pas pu être chargé.
+        base = self._vaneV_icon_base(unit, level)
+        try:
+            if base and base in Images:
+                return Images[base].ID
+        except Exception:
+            pass
+        return 7
+
     @classmethod
     def _clamp_vaneV(cls, unit, vane):
-        # Les consoles au sol (MFZ*) n'ont que 4 positions de vanne verticale,
-        # mais MELCloud expose le même sélecteur 1..5 pour tous les modèles.
-        # On rabat donc 5 sur 4, aussi bien à l'envoi (commande utilisateur)
-        # qu'à la lecture (état venu du cloud ou de l'appli Mitsubishi).
+        # Position 5 sur une console : elle n'existe pas physiquement, on la
+        # rabat sur la 4. Ne concerne que les devices hérités (7 niveaux) —
+        # ceux créés avec 6 entrées ne peuvent plus la demander.
         try:
             if int(vane) == 5 and cls._is_console(unit):
                 return 4
@@ -1377,8 +1474,12 @@ class BasePlugin:
             if u in Devices:
                 continue
             name = unit['name'] + " - " + tr(switch["name"])
+            levels = switch.get("levels")
+            if switch["name"] == "Vane Vertical" and self._is_console(unit):
+                # Console au sol : 4 positions physiques, pas 5 (voir _vaneV_levels).
+                levels = "1|2|3|4|Swing|Auto"
             if switch["typename"] == "Selector Switch":
-                opts = {"LevelNames": tr_levels(switch["levels"]),
+                opts = {"LevelNames": tr_levels(levels),
                         "LevelOffHidden": "false", "SelectorStyle": "1"}
                 Domoticz.Device(Name=name, Unit=u, TypeName=switch["typename"],
                                 Image=switch["image"], Options=opts, Used=1).Create()
@@ -1862,18 +1963,14 @@ class BasePlugin:
                     self._update_if_changed(Devices[self.list_switchs[3]["id"]+unit["idoffset"]],
                                             switch_value, setDomVaneH, setPicID)
 
-            for level, vaneV in self.domoticz_levels["vaneV"].items():
+            setDomVaneV = None
+            for level, vaneV in self._vaneV_levels(unit).items():
                 if vaneV == unit['vaneV']:
                     setDomVaneV = level
-            if self._is_console(unit):
-                vaneV_pic = self.domoticz_levels["vaneVConsole_pic"].items()
-            else:
-                vaneV_pic = self.domoticz_levels["vaneV_pic"].items()
-            for level, pic in vaneV_pic:
-                if level == setDomVaneV:
-                    setPicID = pic
-                    self._update_if_changed(Devices[self.list_switchs[4]["id"]+unit["idoffset"]],
-                                            switch_value, setDomVaneV, setPicID)
+            if setDomVaneV is not None:
+                self._update_if_changed(Devices[self._vaneV_device_unit(unit)],
+                                        switch_value, setDomVaneV,
+                                        self._vaneV_icon_id(unit, setDomVaneV))
 
             self._update_if_changed(Devices[self.list_switchs[5]["id"]+unit["idoffset"]],
                                     switch_value, str(unit['room_temp']))
