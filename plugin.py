@@ -438,14 +438,14 @@ class BasePlugin:
                     "30": "ClimFan3", "40": "ClimFan4", "50": "ClimAuto"},
         "vaneH_pic": {"0": "ClimGaucheDroite1", "10": "ClimGaucheDroite2",
                       "20": "ClimGaucheDroite3", "30": "ClimGaucheDroite4",
-                      "40": "ClimGaucheDroite5", "50": "ClimGaucheDroiteOcillation",
+                      "40": "ClimGaucheDroite5", "50": "ClimGaucheDroiteOscillation",
                       "60": "ClimGaucheDroiteAuto"},
         "vaneV_pic": {"0": "ClimHautBas1", "10": "ClimHautBas2", "20": "ClimHautBas3",
                       "30": "ClimHautBas4", "40": "ClimHautBas5",
-                      "50": "ClimHautBasOcillation", "60": "ClimHautBasAuto"},
+                      "50": "ClimHautBasOscillation", "60": "ClimHautBasAuto"},
         "vaneVConsole_pic": {"0": "ClimVerticale1", "10": "ClimVerticale2",
                              "20": "ClimVerticale3", "30": "ClimVerticale4",
-                             "40": "ClimVerticale4", "50": "ClimVerticaleOcillation",
+                             "40": "ClimVerticale4", "50": "ClimVerticaleOscillation",
                              "60": "ClimVerticaleAuto"},
     }
 
