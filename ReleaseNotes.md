@@ -2,6 +2,27 @@
 
 ***🇬🇧 English** · [🇫🇷 Français](ReleaseNotes.fr.md)*
 
+## v2.2.8 — 2026 (Bastien1307, Claude)
+
+- **Nothing changes on screen.** This version observes and logs, it modifies no
+  device and no displayed value.
+- **The finding.** On a multi-split, the outdoor group's consumption can be
+  carried **entirely by a single indoor unit**. Measured on real hardware: the
+  living room unit, although **switched off**, reported 887 W while the bedroom
+  unit was running, and the bedroom unit reported 0 W. The bedroom counter then
+  only moves by the 100 Wh rounding step, a consumption that does not exist and
+  that also feeds the group total, which is a sum. On other installations every
+  unit measures correctly, so no hard-coded rule would fit.
+- **What this version does.** Two markers per unit, written to the log the
+  first time they are observed: `measures`, the unit has already reported a
+  non-zero power, and `carries_group`, it reports one while switched off, the
+  signature of the carrying unit.
+- **Why observe before acting.** A unit that never ran has proven nothing, and
+  getting it wrong would freeze or remove a legitimate counter. Markers are
+  collected first, acted upon in a later version.
+- **Persistence.** They are stored per MAC address, separately from the unit
+  cache, which cloud discovery rebuilds from scratch every time.
+
 ## v2.2.7 — 2026 (Bastien1307, Claude)
 
 - **Power stuck after a LAN loss, fixed.** When a unit stopped answering over

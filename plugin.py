@@ -1,8 +1,14 @@
 # MELCloud Plugin
 # Author: Gysmo/schurgan/Dalonsic/ChatGPT/Claude/Bastien1307, 07.2026
-# Version: 2.2.7
+# Version: 2.2.8
 #
 # Release Notes:
+# v2.2.8 : Compteurs kWh sur multi-split : phase d'OBSERVATION, sans aucun effet
+#          sur l'affichage. Le plugin marque désormais quelles unités mesurent
+#          réellement leur consommation, et laquelle porte la mesure de tout son
+#          groupe extérieur. Marqueurs persistés par MAC, hors du cache des
+#          unités (la découverte cloud le reconstruit).
+#
 # v2.2.7 : Puissance instantanée : une clim devenue injoignable en LAN gardait
 #          indéfiniment le dernier watt lu. Le cloud, qui prend le relais, ne
 #          fournit pas la puissance : le compteur affichait donc une valeur
@@ -150,7 +156,7 @@
 #          Usefull if you use your Mitsubishi remote
 # v0.1   : Initial release
 """
-<plugin key="MELCloud" version="2.2.7" name="MELCloud plugin v2.2.7" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
+<plugin key="MELCloud" version="2.2.8" name="MELCloud plugin v2.2.8" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
     <params>
         <param field="Username" label="Email" width="200px" required="true" />
         <param field="Password" label="Password" width="200px" required="true" password="true"/>
@@ -236,7 +242,7 @@ import Domoticz
 # écrite en dur dans l'en-tête XML ci-dessus (attributs version et name) :
 # Domoticz lit ce bloc comme du texte, aucune variable n'y est interprétée.
 # Les trois doivent donc être mises à jour ensemble à chaque publication.
-PLUGIN_VERSION = "2.2.7"
+PLUGIN_VERSION = "2.2.8"
 
 # Couche locale : le dossier du plugin doit être dans sys.path pour importer
 # melcloud_local.py et la lib vendorée pymitsubishi/ (voir VENDORED.txt).
@@ -321,6 +327,7 @@ class BasePlugin:
     melcloud_urls["unit_info"] = "/Mitsubishi.Wifi.Client/Device/Get"
 
     list_units = []
+    energy_flags = {}
     dict_devices = {}
 
     list_switchs = []
@@ -398,6 +405,9 @@ class BasePlugin:
     def onStart(self):
         Domoticz.Log("Plugin : MELCloud v{} — démarrage".format(PLUGIN_VERSION))
         self.internetWasDown = False
+        # Observations d'énergie par MAC (cf. _flag_energy_measurement) :
+        # rechargées depuis le cache juste après, survivent aux redécouvertes.
+        self.energy_flags = {}
         # ensure instance-local state
         self.list_units = []
 
@@ -629,6 +639,10 @@ class BasePlugin:
             units = json.loads(cfg.get('units_cache', '[]'))
         except Exception:
             units = []
+        try:
+            self.energy_flags = json.loads(cfg.get('energy_flags', '{}')) or {}
+        except Exception:
+            self.energy_flags = {}
         if units and not self.list_units:
             self.list_units = units
             for u in self.list_units:
@@ -655,7 +669,12 @@ class BasePlugin:
         try:
             keep = ('name', 'id', 'macaddr', 'sn', 'building_id', 'outdoor_sn', 'idoffset', 'model')
             units = [{k: u.get(k) for k in keep} for u in self.list_units]
-            payload = {'units_cache': json.dumps(units)}
+            # energy_flags : indexé par MAC, DÉLIBÉRÉMENT hors de units_cache.
+            # La découverte cloud (UNITS_INIT) repart d'une list_units vide, ces
+            # observations lentes y seraient perdues — cf.
+            # _flag_energy_measurement.
+            payload = {'units_cache': json.dumps(units),
+                       'energy_flags': json.dumps(self.energy_flags)}
             if self.local:
                 payload['local_ips'] = json.dumps(self.local.get_ips())
             cfg = Domoticz.Configuration()
@@ -1438,7 +1457,52 @@ class BasePlugin:
         if state.get('energy_wh') is not None:
             self._energy_feed(unit, state['energy_wh'], 'local')
         unit['power_w'] = state.get('power_w') or 0
+        self._flag_energy_measurement(unit, state)
         self._sync_energy_devices()
+
+    def _flag_energy_measurement(self, unit, state):
+        # OBSERVATION SEULE — ne change rien à l'affichage (voir les notes de
+        # version). But : savoir quelles unités mesurent réellement leur
+        # consommation, avant d'en tirer des conséquences dans une version
+        # ultérieure.
+        #
+        # Constaté sur un multi-split : la mesure du groupe extérieur est portée
+        # ENTIÈREMENT par une seule unité intérieure (le port A). Les autres
+        # déclarent 0 W même en marche, et leur compteur n'avance que par le pas
+        # d'arrondi de 100 Wh — une consommation fictive, qui entre en plus dans
+        # le total du groupe (une somme). Sur d'autres installations, chaque
+        # unité mesure : aucune règle en dur ne convient, il faut observer.
+        #
+        # Deux marqueurs, persistés avec le cache de configuration :
+        #   measures       : l'unité a déjà déclaré une puissance non nulle. Une
+        #                    seule observation suffit. L'absence n'est PAS une
+        #                    preuve inverse tant que l'unité n'a pas tourné, d'où
+        #                    l'absence de décision automatique à ce stade.
+        #   carries_group  : l'unité déclare une puissance alors qu'elle est à
+        #                    l'ARRÊT. C'est la signature de l'unité porteuse : ce
+        #                    qu'elle mesure est la consommation du groupe entier,
+        #                    pas la sienne.
+        watts = int(state.get('power_w') or 0)
+        if watts <= 0:
+            return
+        mac = melcloud_local.norm_mac(unit.get('macaddr') or '')
+        if not mac:
+            return
+        flags = self.energy_flags.setdefault(mac, {})
+        dirty = False
+        if not flags.get('measures'):
+            flags['measures'] = True
+            dirty = True
+            Domoticz.Log("Énergie : {} mesure sa consommation (première puissance "
+                         "non nulle observée : {} W)".format(unit.get('name'), watts))
+        if not state.get('power') and not flags.get('carries_group'):
+            flags['carries_group'] = True
+            dirty = True
+            Domoticz.Log("Énergie : {} déclare {} W alors qu'elle est à l'arrêt — elle "
+                         "porte la mesure de tout son groupe extérieur, pas la "
+                         "sienne".format(unit.get('name'), watts))
+        if dirty:
+            self._persist_config_cache()
 
     # Étape 20
     def onHeartbeat(self):

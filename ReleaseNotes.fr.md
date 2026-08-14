@@ -2,6 +2,29 @@
 
 *[🇬🇧 English](ReleaseNotes.md) · **🇫🇷 Français***
 
+## v2.2.8 — 2026 (Bastien1307, Claude)
+
+- **Rien ne change à l'écran.** Cette version observe et journalise, elle ne
+  modifie aucun device et aucune valeur affichée.
+- **Le constat.** Sur un multi-split, la consommation du groupe extérieur peut
+  être portée **entièrement par une seule unité intérieure**. Mesuré sur du
+  matériel réel : l'unité du séjour, pourtant **éteinte**, déclarait 887 W
+  pendant que celle de la chambre tournait, et cette dernière annonçait 0 W. Le
+  compteur de la chambre n'avance alors que par le pas d'arrondi de 100 Wh, une
+  consommation qui n'existe pas et qui entre en plus dans le total du groupe,
+  lequel est une somme. Sur d'autres installations chaque unité mesure
+  correctement, donc aucune règle en dur ne convient.
+- **Ce que fait cette version.** Deux marqueurs par clim, écrits dans le
+  journal la première fois qu'ils sont observés : `measures`, l'unité a déjà
+  déclaré une puissance non nulle, et `carries_group`, elle en déclare une alors
+  qu'elle est à l'arrêt, signature de l'unité porteuse.
+- **Pourquoi observer avant d'agir.** Une unité qui n'a jamais tourné n'a rien
+  prouvé, et se tromper reviendrait à figer ou supprimer un compteur légitime.
+  Les marqueurs sont donc collectés d'abord, exploités dans une version
+  suivante.
+- **Persistance.** Ils sont stockés par adresse MAC, séparément du cache des
+  unités, que la découverte cloud reconstruit entièrement à chaque fois.
+
 ## v2.2.7 — 2026 (Bastien1307, Claude)
 
 - **Puissance figée après une perte du LAN, corrigé.** Quand une clim cessait de
