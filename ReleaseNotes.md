@@ -14,6 +14,10 @@
 - **Nothing to do on existing installs.** Hardware is identified by the
   `MELCloud` key, not by the displayed name, so the rename breaks no existing
   configuration.
+- **"Wiki URL" link fixed.** It pointed at the Domoticz wiki page, which
+  documents the original plugin rather than this fork. It now points to
+  <https://github.com/Bastien1307/domoticz-python-melcloud>. The "External URL"
+  link still points to melcloud.com, the service being controlled.
 
 ## v2.2.5 — 2026 (Bastien1307, Claude)
 

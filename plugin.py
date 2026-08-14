@@ -8,6 +8,9 @@
 #          affiché par Domoticz, et une ligne de journal l'annonce au démarrage.
 #          Domoticz n'offre pas de champ de texte en lecture seule dans les
 #          paramètres, et les six champs de configuration sont déjà utilisés.
+#          Le lien « Wiki URL » pointe désormais vers le dépôt de ce fork et
+#          non plus vers la page du wiki Domoticz, qui documente le plugin
+#          d'origine.
 #
 # v2.2.5 : Icônes : correction de la faute « Ocillation » -> « Oscillation » dans
 #          les noms de base des 3 icônes de balayage (ClimGaucheDroite,
@@ -140,7 +143,7 @@
 #          Usefull if you use your Mitsubishi remote
 # v0.1   : Initial release
 """
-<plugin key="MELCloud" version="2.2.6" name="MELCloud plugin v2.2.6" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="http://www.domoticz.com/wiki/Plugins/MELCloud.html" externallink="http://www.melcloud.com">
+<plugin key="MELCloud" version="2.2.6" name="MELCloud plugin v2.2.6" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
     <params>
         <param field="Username" label="Email" width="200px" required="true" />
         <param field="Password" label="Password" width="200px" required="true" password="true"/>
