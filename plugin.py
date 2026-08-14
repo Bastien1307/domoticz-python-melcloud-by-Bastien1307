@@ -1,8 +1,15 @@
 # MELCloud Plugin
 # Author: Gysmo/schurgan/Dalonsic/ChatGPT/Claude/Bastien1307, 07.2026
-# Version: 2.2.6
+# Version: 2.2.7
 #
 # Release Notes:
+# v2.2.7 : Puissance instantanée : une clim devenue injoignable en LAN gardait
+#          indéfiniment le dernier watt lu. Le cloud, qui prend le relais, ne
+#          fournit pas la puissance : le compteur affichait donc une valeur
+#          fausse et crédible, sans aucun signal. Elle est maintenant remise à
+#          0 dès que l'unité est déclarée non saine. L'énergie cumulée n'est
+#          pas touchée.
+#
 # v2.2.6 : Version du plugin visible. Elle apparaît désormais dans le nom du
 #          plugin (« MELCloud plugin v2.2.6 »), donc dans le type de matériel
 #          affiché par Domoticz, et une ligne de journal l'annonce au démarrage.
@@ -143,7 +150,7 @@
 #          Usefull if you use your Mitsubishi remote
 # v0.1   : Initial release
 """
-<plugin key="MELCloud" version="2.2.6" name="MELCloud plugin v2.2.6" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
+<plugin key="MELCloud" version="2.2.7" name="MELCloud plugin v2.2.7" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
     <params>
         <param field="Username" label="Email" width="200px" required="true" />
         <param field="Password" label="Password" width="200px" required="true" password="true"/>
@@ -229,7 +236,7 @@ import Domoticz
 # écrite en dur dans l'en-tête XML ci-dessus (attributs version et name) :
 # Domoticz lit ce bloc comme du texte, aucune variable n'y est interprétée.
 # Les trois doivent donc être mises à jour ensemble à chaque publication.
-PLUGIN_VERSION = "2.2.6"
+PLUGIN_VERSION = "2.2.7"
 
 # Couche locale : le dossier du plugin doit être dans sys.path pour importer
 # melcloud_local.py et la lib vendorée pymitsubishi/ (voir VENDORED.txt).
@@ -1367,6 +1374,21 @@ class BasePlugin:
             except Exception as e:
                 Domoticz.Error("Local : interrogation de {} a échoué : {}".format(unit.get('name'), e))
             if not state:
+                # Local muet : le cloud prendra le relais pour l'ÉTAT, mais il
+                # ne fournit AUCUNE puissance instantanée (voir
+                # _sync_energy_devices). Sans remise à zéro, le compteur
+                # garderait le dernier W lu indéfiniment, sans aucun signal :
+                # une clim débranchée continuerait d'afficher 900 W. On attend
+                # que l'unité soit déclarée non saine (seuil d'échecs de
+                # melcloud_local) pour ne pas clignoter sur un raté isolé.
+                # L'ÉNERGIE cumulée, elle, n'est pas touchée : elle reste
+                # valable, c'est un total.
+                if unit.get('power_w') and not self._unit_local_healthy(unit):
+                    Domoticz.Log("Local : {} injoignable — puissance instantanée remise "
+                                 "à 0 (le cloud ne la fournit pas ; l'énergie cumulée "
+                                 "est conservée)".format(unit.get('name')))
+                    unit['power_w'] = 0
+                    self._sync_energy_devices()
                 continue  # local down -> le chemin cloud prendra le relais
             self._local_sync_unit(unit, state)
             # Re-verrouillage télécommande si le sélecteur le demande (une fois

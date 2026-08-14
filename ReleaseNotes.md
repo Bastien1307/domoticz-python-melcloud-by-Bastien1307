@@ -2,6 +2,22 @@
 
 ***🇬🇧 English** · [🇫🇷 Français](ReleaseNotes.fr.md)*
 
+## v2.2.7 — 2026 (Bastien1307, Claude)
+
+- **Power stuck after a LAN loss, fixed.** When a unit stopped answering over
+  the LAN, the plugin simply moved on to the next one and the device kept the
+  last watt value it had read, forever. An unplugged unit could therefore show
+  900 W permanently.
+- **Why the cloud did not catch it.** It does take over for the state, but
+  MELCloud provides no instantaneous power at all, so nothing was left to
+  correct the value.
+- **What changes.** Power is reset to **0** as soon as the unit is reported
+  unhealthy, that is after the local layer's failure threshold rather than on
+  the first miss, so a single lost poll does not make the value flicker. A log
+  line reports it.
+- **Cumulative energy is untouched.** It is a total, and it stays valid while
+  the unit is unreachable.
+
 ## v2.2.6 — 2026 (Bastien1307, Claude)
 
 - **The plugin version is visible.** It is now part of the plugin name

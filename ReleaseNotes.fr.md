@@ -2,6 +2,22 @@
 
 *[🇬🇧 English](ReleaseNotes.md) · **🇫🇷 Français***
 
+## v2.2.7 — 2026 (Bastien1307, Claude)
+
+- **Puissance figée après une perte du LAN, corrigé.** Quand une clim cessait de
+  répondre en local, le plugin passait simplement à la suivante et le device
+  gardait le dernier watt lu, indéfiniment. Une clim débranchée pouvait donc
+  afficher 900 W en permanence.
+- **Pourquoi le cloud ne rattrapait pas.** Il prend bien le relais pour l'état,
+  mais MELCloud ne fournit aucune puissance instantanée : il n'y avait donc
+  personne pour corriger la valeur.
+- **Ce qui change.** La puissance est remise à **0** dès que l'unité est
+  déclarée non saine, c'est-à-dire après le seuil d'échecs de la couche locale,
+  pas au premier raté, pour ne pas faire clignoter la valeur sur une simple
+  interrogation perdue. Une ligne de journal l'annonce.
+- **L'énergie cumulée n'est pas touchée.** C'est un total, il reste valable
+  quand la clim est injoignable.
+
 ## v2.2.6 — 2026 (Bastien1307, Claude)
 
 - **La version du plugin est visible.** Elle est intégrée au nom du plugin
