@@ -2,6 +2,19 @@
 
 ***🇬🇧 English** · [🇫🇷 Français](ReleaseNotes.fr.md)*
 
+## v2.2.6 — 2026 (Bastien1307, Claude)
+
+- **The plugin version is visible.** It is now part of the plugin name
+  ("MELCloud plugin v2.2.6"), i.e. the hardware type Domoticz shows under
+  *Setup → Hardware*, and a log line announces it at startup:
+  `Plugin : MELCloud v2.2.6 — démarrage`.
+- **Why not a field in the parameters.** Domoticz offers no read-only text
+  field in the configuration form, and the six available fields (Mode1 to
+  Mode6) are already in use.
+- **Nothing to do on existing installs.** Hardware is identified by the
+  `MELCloud` key, not by the displayed name, so the rename breaks no existing
+  configuration.
+
 ## v2.2.5 — 2026 (Bastien1307, Claude)
 
 - **Swing icons: typo fixed.** The three "Swing" position icons had a misspelled

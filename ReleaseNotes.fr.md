@@ -2,6 +2,19 @@
 
 *[🇬🇧 English](ReleaseNotes.md) · **🇫🇷 Français***
 
+## v2.2.6 — 2026 (Bastien1307, Claude)
+
+- **La version du plugin est visible.** Elle est intégrée au nom du plugin
+  (« MELCloud plugin v2.2.6 »), c'est-à-dire au type de matériel affiché par
+  Domoticz dans *Réglages → Matériel*, et une ligne de journal l'annonce au
+  démarrage : `Plugin : MELCloud v2.2.6 — démarrage`.
+- **Pourquoi pas un champ dans les paramètres.** Domoticz ne propose pas de
+  champ de texte en lecture seule dans le formulaire de configuration, et les
+  six champs disponibles (Mode1 à Mode6) sont déjà utilisés.
+- **Rien à faire côté installation.** Le matériel existant est identifié par la
+  clé `MELCloud`, pas par le nom affiché : le renommage ne casse aucune
+  configuration en place.
+
 ## v2.2.5 — 2026 (Bastien1307, Claude)
 
 - **Icônes de balayage : faute de frappe corrigée.** Les trois icônes de position

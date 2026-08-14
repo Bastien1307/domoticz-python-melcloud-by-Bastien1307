@@ -1,8 +1,14 @@
 # MELCloud Plugin
 # Author: Gysmo/schurgan/Dalonsic/ChatGPT/Claude/Bastien1307, 07.2026
-# Version: 2.2.5
+# Version: 2.2.6
 #
 # Release Notes:
+# v2.2.6 : Version du plugin visible. Elle apparaît désormais dans le nom du
+#          plugin (« MELCloud plugin v2.2.6 »), donc dans le type de matériel
+#          affiché par Domoticz, et une ligne de journal l'annonce au démarrage.
+#          Domoticz n'offre pas de champ de texte en lecture seule dans les
+#          paramètres, et les six champs de configuration sont déjà utilisés.
+#
 # v2.2.5 : Icônes : correction de la faute « Ocillation » -> « Oscillation » dans
 #          les noms de base des 3 icônes de balayage (ClimGaucheDroite,
 #          ClimHautBas, ClimVerticale). Les anciennes icônes restent en base chez
@@ -134,7 +140,7 @@
 #          Usefull if you use your Mitsubishi remote
 # v0.1   : Initial release
 """
-<plugin key="MELCloud" version="2.2.5" name="MELCloud plugin" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="http://www.domoticz.com/wiki/Plugins/MELCloud.html" externallink="http://www.melcloud.com">
+<plugin key="MELCloud" version="2.2.6" name="MELCloud plugin v2.2.6" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="http://www.domoticz.com/wiki/Plugins/MELCloud.html" externallink="http://www.melcloud.com">
     <params>
         <param field="Username" label="Email" width="200px" required="true" />
         <param field="Password" label="Password" width="200px" required="true" password="true"/>
@@ -215,6 +221,12 @@ import time
 import json
 from datetime import datetime, timezone
 import Domoticz
+
+# Version du plugin, annoncée dans le journal au démarrage. Elle est aussi
+# écrite en dur dans l'en-tête XML ci-dessus (attributs version et name) :
+# Domoticz lit ce bloc comme du texte, aucune variable n'y est interprétée.
+# Les trois doivent donc être mises à jour ensemble à chaque publication.
+PLUGIN_VERSION = "2.2.6"
 
 # Couche locale : le dossier du plugin doit être dans sys.path pour importer
 # melcloud_local.py et la lib vendorée pymitsubishi/ (voir VENDORED.txt).
@@ -374,6 +386,7 @@ class BasePlugin:
         return seconds
 
     def onStart(self):
+        Domoticz.Log("Plugin : MELCloud v{} — démarrage".format(PLUGIN_VERSION))
         self.internetWasDown = False
         # ensure instance-local state
         self.list_units = []
