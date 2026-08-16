@@ -2,7 +2,7 @@
 
 *[🇬🇧 English](ReleaseNotes.md) · **🇫🇷 Français***
 
-## v2.2.9 — 2026 (Bastien1307, Claude)
+## v2.2.9 — 2026-08-16 (Bastien1307, Claude)
 
 - **Plus aucun texte français figé côté utilisateur.** Le device « Unit Infos »
   affichait « Commande locale à … » en français quelle que soit la langue choisie,
@@ -30,7 +30,7 @@
 - **En français, rien ne change à l'écran** : « Warm » était déjà traduit par
   « Chauffage » et « Cold » par « Refroidissement ». Seul l'anglais était fautif.
 
-## v2.2.8 — 2026 (Bastien1307, Claude)
+## v2.2.8 — 2026-08-14 (Bastien1307, Claude)
 
 - **Rien ne change à l'écran.** Cette version observe et journalise, elle ne
   modifie aucun device et aucune valeur affichée.
@@ -53,7 +53,7 @@
 - **Persistance.** Ils sont stockés par adresse MAC, séparément du cache des
   unités, que la découverte cloud reconstruit entièrement à chaque fois.
 
-## v2.2.7 — 2026 (Bastien1307, Claude)
+## v2.2.7 — 2026-08-14 (Bastien1307, Claude)
 
 - **Puissance figée après une perte du LAN, corrigé.** Quand une clim cessait de
   répondre en local, le plugin passait simplement à la suivante et le device
@@ -69,7 +69,7 @@
 - **L'énergie cumulée n'est pas touchée.** C'est un total, il reste valable
   quand la clim est injoignable.
 
-## v2.2.6 — 2026 (Bastien1307, Claude)
+## v2.2.6 — 2026-08-14 (Bastien1307, Claude)
 
 - **La version du plugin est visible.** Elle est intégrée au nom du plugin
   (« MELCloud plugin v2.2.6 »), c'est-à-dire au type de matériel affiché par
@@ -86,7 +86,7 @@
   dépôt <https://github.com/Bastien1307/domoticz-python-melcloud>. Le lien
   « External URL » reste sur melcloud.com, le service piloté.
 
-## v2.2.5 — 2026 (Bastien1307, Claude)
+## v2.2.5 — 2026-08-13 (Bastien1307, Claude)
 
 - **Icônes de balayage : faute de frappe corrigée.** Les trois icônes de position
   « Swing » portaient un nom de base fautif — `ClimGaucheDroiteOcillation`,
@@ -128,7 +128,7 @@
   Attention si vous pilotez une console par script : la commande est acceptée,
   mais la valeur **relue** sera celle de la position 4.
 
-## v2.2.4 — 2026 (Bastien1307, Claude)
+## v2.2.4 — 2026-08-12 (Bastien1307, Claude)
 
 - **Compteurs kWh : total journalier corrigé.** Dans l'onglet **Compteurs**, la
   consommation du jour était fausse (souvent 0) alors que l'onglet **Devices**
@@ -151,7 +151,7 @@
   compteur. Une clim **sans compteur de consommation** (0 Wh) n'écrase plus le
   cumul existant.
 
-## v2.2.3 — 2026 (Bastien1307, Claude)
+## v2.2.3 — 2026-07-19 (Bastien1307, Claude)
 
 - **Uniformisation complète des préfixes de logs.** Chaque ligne annonce
   maintenant sa **source/nature** :
@@ -174,14 +174,14 @@
   de l'interface de plugin, mais passé en `Debug` (préfixe « Plugin : »), donc
   invisible dans le log courant.
 
-## v2.2.2 — 2026 (Bastien1307, Claude)
+## v2.2.2 — 2026-07-19 (Bastien1307, Claude)
 
 - **Cohérence des logs.** Le flux **cloud** est désormais préfixé « **Cloud :** »
   (connexion, découverte bâtiments/zones/étages, liste des unités, énergie,
   backoff, erreurs HTTP), à l'image des préfixes « Local : » / « Cache : » /
   « Icônes : ». On repère immédiatement la **source** de chaque ligne de log.
 
-## v2.2.1 — 2026 (Bastien1307, Claude)
+## v2.2.1 — 2026-07-19 (Bastien1307, Claude)
 
 - **Clarté des logs.**
 - Le **périmètre de recherche** MELCloud est désormais affiché **entre
@@ -195,7 +195,7 @@
 - **Typographie française** : espace avant « : » dans tous les logs (plugin.py +
   melcloud_local.py).
 
-## v2.2.0 — 2026 (Bastien1307, Claude)
+## v2.2.0 — 2026-07-19 (Bastien1307, Claude)
 
 - **Intervalles local et cloud repensés.**
 - **Local (`Refresh interval wifi (local)`)** : ajout du pas **5s** pour une
@@ -225,7 +225,7 @@
   **avertissement clair** (`Domoticz.Error`) est logué au démarrage — après la
   découverte initiale des clims, plus **aucune** donnée n'est rafraîchie.
 
-## v2.1.4 — 2026 (Bastien1307, Claude)
+## v2.1.4 — 2026-07-19 (Bastien1307, Claude)
 
 - **Logs entièrement en français**, de façon **fixe** (indépendante du paramètre
   `Language`). Toutes les lignes de log encore anglaises ou mixtes de `plugin.py`
@@ -243,7 +243,7 @@
   dernier log encore anglais (résumé `Found N devices in building...` de
   `searchUnits`) a été traduit.
 
-## v2.1.3 — 2026 (Bastien1307, Claude)
+## v2.1.3 — 2026-07-19 (Bastien1307, Claude)
 
 - Robustesse : si l'utilisateur supprime les devices d'une clim dans Domoticz
   (en gardant ceux des autres), ils sont désormais **recréés automatiquement**.
@@ -252,7 +252,7 @@
   rendue idempotente (par unité) et garantie avant chaque synchronisation.
   (Remonté par harrykausl sur le forum.)
 
-## v2.1.2 — 2026 (Bastien1307, Claude)
+## v2.1.2 — 2026-07-19 (Bastien1307, Claude)
 
 - Compatibilité pycryptodome : le paquet apt Debian/Raspberry Pi
   (`python3-pycryptodome`) expose le module sous `Cryptodome`, pas `Crypto` :
@@ -262,13 +262,13 @@
   bien que les deux méthodes d'installation (pip et apt) fonctionnent.
   (Remonté par harrykausl sur le forum.)
 
-## v2.1.1 — 2026 (Bastien1307, Claude)
+## v2.1.1 — 2026-07-18 (Bastien1307, Claude)
 
 - Intervalle de rafraîchissement cloud (Mode2) robuste au champ vide/invalide :
   un champ vide ne plante plus `onStart` (`int('')` levait une exception), repli
   sur 120 s comme le fait déjà l'intervalle local (Mode1).
 
-## v2.1.0 — 2026 (Bastien1307, Claude)
+## v2.1.0 — 2026-07-15 (Bastien1307, Claude)
 
 **Interface en français**
 - Les devices et sélecteurs créés au démarrage sont **traduits en français**

@@ -2,7 +2,7 @@
 
 ***🇬🇧 English** · [🇫🇷 Français](ReleaseNotes.fr.md)*
 
-## v2.2.9 — 2026 (Bastien1307, Claude)
+## v2.2.9 — 2026-08-16 (Bastien1307, Claude)
 
 - **No more hardcoded French in user-facing text.** The "Unit Infos" device showed
   "Commande locale à …" in French whatever language was selected, while its
@@ -29,7 +29,7 @@
 - **In French, nothing changes on screen**: "Warm" was already translated as
   "Chauffage" and "Cold" as "Refroidissement". Only the English was wrong.
 
-## v2.2.8 — 2026 (Bastien1307, Claude)
+## v2.2.8 — 2026-08-14 (Bastien1307, Claude)
 
 - **Nothing changes on screen.** This version observes and logs, it modifies no
   device and no displayed value.
@@ -50,7 +50,7 @@
 - **Persistence.** They are stored per MAC address, separately from the unit
   cache, which cloud discovery rebuilds from scratch every time.
 
-## v2.2.7 — 2026 (Bastien1307, Claude)
+## v2.2.7 — 2026-08-14 (Bastien1307, Claude)
 
 - **Power stuck after a LAN loss, fixed.** When a unit stopped answering over
   the LAN, the plugin simply moved on to the next one and the device kept the
@@ -66,7 +66,7 @@
 - **Cumulative energy is untouched.** It is a total, and it stays valid while
   the unit is unreachable.
 
-## v2.2.6 — 2026 (Bastien1307, Claude)
+## v2.2.6 — 2026-08-14 (Bastien1307, Claude)
 
 - **The plugin version is visible.** It is now part of the plugin name
   ("MELCloud plugin v2.2.6"), i.e. the hardware type Domoticz shows under
@@ -83,7 +83,7 @@
   <https://github.com/Bastien1307/domoticz-python-melcloud>. The "External URL"
   link still points to melcloud.com, the service being controlled.
 
-## v2.2.5 — 2026 (Bastien1307, Claude)
+## v2.2.5 — 2026-08-13 (Bastien1307, Claude)
 
 - **Swing icons: typo fixed.** The three "Swing" position icons had a misspelled
   base name — `ClimGaucheDroiteOcillation`, `ClimHautBasOcillation`,
@@ -123,7 +123,7 @@
   at the first sync. Note if you drive a console from a script: the command is
   accepted, but the value you **read back** will be that of position 4.
 
-## v2.2.4 — 2026 (Bastien1307, Claude)
+## v2.2.4 — 2026-08-12 (Bastien1307, Claude)
 
 - **kWh counters: daily total fixed.** In the **Counters** tab, today's
   consumption was wrong (often 0) while the **Devices** tab showed the correct
@@ -144,7 +144,7 @@
   restart or a newly added unit can no longer push a counter backwards. A unit
   **without an energy meter** (0 Wh) no longer overwrites the existing total.
 
-## v2.2.3 — 2026 (Bastien1307, Claude)
+## v2.2.3 — 2026-07-19 (Bastien1307, Claude)
 
 - **Full unification of log prefixes.** Every line now states its
   **source/nature**:
@@ -164,14 +164,14 @@
   callback (never used) is **kept** for plugin-interface completeness but moved to
   `Debug` (« Plugin : » prefix), so it stays out of the normal log.
 
-## v2.2.2 — 2026 (Bastien1307, Claude)
+## v2.2.2 — 2026-07-19 (Bastien1307, Claude)
 
 - **Consistent logs.** The **cloud** flow is now prefixed « **Cloud :** »
   (connection, building/area/floor discovery, unit list, energy, backoff, HTTP
   errors), matching the « Local : » / « Cache : » / « Icônes : » prefixes. The
   **source** of each log line is immediately recognisable.
 
-## v2.2.1 — 2026 (Bastien1307, Claude)
+## v2.2.1 — 2026-07-19 (Bastien1307, Claude)
 
 - **Clearer logs.**
 - The MELCloud **search scope** is now shown **in quotes** (`"Devices"` /
@@ -185,7 +185,7 @@
 - **French typography**: a space before « : » in all logs (plugin.py +
   melcloud_local.py).
 
-## v2.2.0 — 2026 (Bastien1307, Claude)
+## v2.2.0 — 2026-07-19 (Bastien1307, Claude)
 
 - **Local and cloud intervals reworked.**
 - **Local (`Refresh interval wifi (local)`)**: added a **5s** step for
@@ -215,7 +215,7 @@
   a **clear warning** (`Domoticz.Error`) is logged at startup — after the initial
   discovery, **no** data is refreshed anymore.
 
-## v2.1.4 — 2026 (Bastien1307, Claude)
+## v2.1.4 — 2026-07-19 (Bastien1307, Claude)
 
 - **Logs are now entirely in French**, **fixed** (independent of the `Language`
   setting). Every remaining English or mixed log line in `plugin.py` and
@@ -231,7 +231,7 @@
   log (the `Found N devices in building...` summary in `searchUnits`) has been
   translated.
 
-## v2.1.3 — 2026 (Bastien1307, Claude)
+## v2.1.3 — 2026-07-19 (Bastien1307, Claude)
 
 - Robustness: if the user deletes a unit's devices in Domoticz (keeping the
   others), they are now **recreated automatically**. Previously device creation
@@ -239,7 +239,7 @@
   `onHeartbeat` crashed with a `KeyError`. Device creation is now idempotent
   (per unit) and ensured before every sync. (Reported by harrykausl on the forum.)
 
-## v2.1.2 — 2026 (Bastien1307, Claude)
+## v2.1.2 — 2026-07-19 (Bastien1307, Claude)
 
 - pycryptodome compatibility: the Debian/Raspberry Pi apt package
   (`python3-pycryptodome`) exposes the module as `Cryptodome`, not `Crypto`, so
@@ -248,13 +248,13 @@
   `Crypto` bridge is now set up before importing the vendored lib, so both the
   pip and apt install methods work. (Reported by harrykausl on the forum.)
 
-## v2.1.1 — 2026 (Bastien1307, Claude)
+## v2.1.1 — 2026-07-18 (Bastien1307, Claude)
 
 - Cloud refresh interval (Mode2) is now robust to an empty/invalid value: an
   empty field no longer crashes `onStart` (`int('')` raised an exception),
   falling back to 120 s like the local interval (Mode1) already did.
 
-## v2.1.0 — 2026 (Bastien1307, Claude)
+## v2.1.0 — 2026-07-15 (Bastien1307, Claude)
 
 **French UI**
 - Devices and selectors created at startup are **translated to French** when the
