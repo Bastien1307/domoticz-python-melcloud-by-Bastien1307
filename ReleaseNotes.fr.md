@@ -2,6 +2,34 @@
 
 *[🇬🇧 English](ReleaseNotes.md) · **🇫🇷 Français***
 
+## v2.2.9 — 2026 (Bastien1307, Claude)
+
+- **Plus aucun texte français figé côté utilisateur.** Le device « Unit Infos »
+  affichait « Commande locale à … » en français quelle que soit la langue choisie,
+  alors que sa voisine « Prochaine synchro à … » suivait bien le paramètre
+  *Language*. Deux libellés de la fenêtre de configuration (le device témoin de
+  connexion Internet et la température distante) étaient également restés en
+  français. C'est corrigé, et l'ensemble des libellés a été passé en revue.
+- **Les logs restent en français, c'est volontaire.** Ils servent au diagnostic
+  quand un problème est remonté : les avoir dans une seule langue évite d'avoir à
+  deviner ce que l'utilisateur a vu à l'écran. Si un message vous bloque,
+  demandez, il sera traduit.
+- **Modes renommés selon le vocabulaire MELCloud.** Le sélecteur *Mode* passe de
+  `Off|Warm|Cold|Vent|Dry|Auto`, hérité du plugin d'origine, à
+  **`Off|Heating|Cooling|Fan|Drying|Auto`**. « Warm » et « Cold » n'étaient pas
+  les termes d'une climatisation.
+- **Les installations existantes en profitent aussi.** Un device déjà créé ne
+  repasse jamais par la création : le plugin met donc à jour les libellés du
+  sélecteur *Mode* en place. Il ne touche **que** les sélecteurs portant encore
+  les libellés d'origine — un sélecteur que vous auriez personnalisé est laissé
+  intact.
+- **Vos scripts ne sont pas affectés**, à une réserve près. Seuls les **libellés**
+  changent : les niveaux (0, 10, 20…) et leur ordre sont identiques. En revanche,
+  un script qui compare le **texte** du niveau plutôt que sa **valeur** cesserait
+  de fonctionner — c'est le moment de le corriger.
+- **En français, rien ne change à l'écran** : « Warm » était déjà traduit par
+  « Chauffage » et « Cold » par « Refroidissement ». Seul l'anglais était fautif.
+
 ## v2.2.8 — 2026 (Bastien1307, Claude)
 
 - **Rien ne change à l'écran.** Cette version observe et journalise, elle ne

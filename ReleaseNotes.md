@@ -2,6 +2,33 @@
 
 ***🇬🇧 English** · [🇫🇷 Français](ReleaseNotes.fr.md)*
 
+## v2.2.9 — 2026 (Bastien1307, Claude)
+
+- **No more hardcoded French in user-facing text.** The "Unit Infos" device showed
+  "Commande locale à …" in French whatever language was selected, while its
+  neighbour "Next sync at …" did follow the *Language* setting. Two labels in the
+  configuration window (the Internet-connection witness device and the remote
+  temperature) had also been left in French. Fixed, and every label has been
+  reviewed.
+- **Logs stay in French, on purpose.** They exist for diagnosis when a problem is
+  reported: keeping them in a single language avoids having to guess what the
+  user actually saw on screen. If a message ever blocks you, just ask and it will
+  be translated.
+- **Modes renamed to MELCloud's vocabulary.** The *Mode* selector goes from
+  `Off|Warm|Cold|Vent|Dry|Auto`, inherited from the original plugin, to
+  **`Off|Heating|Cooling|Fan|Drying|Auto`**. "Warm" and "Cold" were not the terms
+  an air conditioner uses.
+- **Existing installs get it too.** An already-created device never goes through
+  creation again, so the plugin updates the labels of the *Mode* selector in
+  place. It only touches selectors still carrying the original labels — one you
+  customised yourself is left alone.
+- **Your scripts are unaffected, with one caveat.** Only the **labels** change:
+  the levels (0, 10, 20…) and their order are identical. However, a script
+  comparing the level's **text** rather than its **value** would stop working —
+  now is the time to fix it.
+- **In French, nothing changes on screen**: "Warm" was already translated as
+  "Chauffage" and "Cold" as "Refroidissement". Only the English was wrong.
+
 ## v2.2.8 — 2026 (Bastien1307, Claude)
 
 - **Nothing changes on screen.** This version observes and logs, it modifies no

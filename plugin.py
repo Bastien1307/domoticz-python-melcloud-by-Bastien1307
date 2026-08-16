@@ -1,8 +1,23 @@
 # MELCloud Plugin
 # Author: Gysmo/schurgan/Dalonsic/ChatGPT/Claude/Bastien1307, 07.2026
-# Version: 2.2.8
+# Version: 2.2.9
 #
 # Release Notes:
+# v2.2.9 : Textes destinés à l'utilisateur : plus rien en français fixe. Le device
+#          « Unit Infos » écrivait « Commande locale à … » en dur, alors que sa
+#          voisine « Prochaine synchro à … » suivait bien la langue (Mode3) ; deux
+#          libellés de paramètres (Mode4, Mode5) étaient également restés en
+#          français. Les LOGS, eux, restent en français : c'est un choix assumé,
+#          ils servent au diagnostic et une seule langue évite d'avoir à deviner
+#          ce que l'utilisateur a vu. Renommage des modes : le sélecteur passe de
+#          « Off|Warm|Cold|Vent|Dry|Auto », hérité du plugin d'origine, au
+#          vocabulaire MELCloud « Off|Heating|Cooling|Fan|Drying|Auto ». Comme un
+#          device existant n'est jamais recréé, une migration ciblée met à jour
+#          les libellés des sélecteurs Mode en place — uniquement ceux qui portent
+#          encore les libellés d'origine, un sélecteur personnalisé est laissé
+#          intact. Seuls les LIBELLÉS changent, les niveaux (0, 10, 20…) et leur
+#          ordre sont identiques. En français rien ne bouge : « Warm » était déjà
+#          traduit par « Chauffage ».
 # v2.2.8 : Compteurs kWh sur multi-split : phase d'OBSERVATION, sans aucun effet
 #          sur l'affichage. Le plugin marque désormais quelles unités mesurent
 #          réellement leur consommation, et laquelle porte la mesure de tout son
@@ -156,7 +171,7 @@
 #          Usefull if you use your Mitsubishi remote
 # v0.1   : Initial release
 """
-<plugin key="MELCloud" version="2.2.8" name="MELCloud plugin v2.2.8" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
+<plugin key="MELCloud" version="2.2.9" name="MELCloud plugin v2.2.9" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
     <params>
         <param field="Username" label="Email" width="200px" required="true" />
         <param field="Password" label="Password" width="200px" required="true" password="true"/>
@@ -172,7 +187,7 @@
                 <option label="5m" value="300"/>
             </options>
         </param>
-        <param field="Mode5" label="Remote temp (mac=idx,mac=idx — optionnel)" width="300px" required="false" />
+        <param field="Mode5" label="Remote temp (mac=idx,mac=idx — optional)" width="300px" required="false" />
         <param field="Mode2" label="Refresh interval web (cloud)" width="100px">
             <options>
                 <option label="Off (discovery at startup, then muted)" value="off"/>
@@ -224,7 +239,7 @@
                 <option label="All" value="-1"/>
             </options>
         </param>
-        <param field="Mode4" label="ID Domoticz du device testant la connexion Internet (optionnel)" width="200px" required="false" />
+        <param field="Mode4" label="Domoticz IDX of the device testing the Internet connection (optional)" width="200px" required="false" />
     </params>
 </plugin>
 """
@@ -242,7 +257,7 @@ import Domoticz
 # écrite en dur dans l'en-tête XML ci-dessus (attributs version et name) :
 # Domoticz lit ce bloc comme du texte, aucune variable n'y est interprétée.
 # Les trois doivent donc être mises à jour ensemble à chaque publication.
-PLUGIN_VERSION = "2.2.8"
+PLUGIN_VERSION = "2.2.9"
 
 # Couche locale : le dossier du plugin doit être dans sys.path pour importer
 # melcloud_local.py et la lib vendorée pymitsubishi/ (voir VENDORED.txt).
@@ -283,8 +298,12 @@ _TR_LABEL = {
 # Jetons de niveaux (chaînes « a|b|c » des Selector Switch). Un jeton absent de
 # la table (ex. les chiffres de vanne) est laissé tel quel.
 _TR_LEVEL = {
-    "Off": "Arrêt", "Warm": "Chauffage", "Cold": "Refroidissement",
-    "Vent": "Ventilation", "Dry": "Séchage", "Auto": "Auto",
+    "Off": "Arrêt", "Heating": "Chauffage", "Cooling": "Refroidissement",
+    "Fan": "Ventilation", "Drying": "Séchage", "Auto": "Auto",
+    # Anciens jetons du sélecteur Mode (plugin d'origine), gardés pour que les
+    # devices non encore migrés restent traduits.
+    "Warm": "Chauffage", "Cold": "Refroidissement",
+    "Vent": "Ventilation", "Dry": "Séchage",
     "Level1": "Vitesse1", "Level2": "Vitesse2", "Level3": "Vitesse3",
     "Level4": "Vitesse4", "Level5": "Vitesse5", "Silence": "Silence",
     "Swing": "Oscillation",
@@ -332,7 +351,7 @@ class BasePlugin:
 
     list_switchs = []
     list_switchs.append({"id": 1, "name": "Mode", "typename": "Selector Switch",
-                         "image": 16, "levels": "Off|Warm|Cold|Vent|Dry|Auto"})
+                         "image": 16, "levels": "Off|Heating|Cooling|Fan|Drying|Auto"})
     list_switchs.append({"id": 2, "name": "Fan", "typename": "Selector Switch",
                          "image": 7, "levels": "Level1|Level2|Level3|Level4|Level5|Auto|Silence"})
     list_switchs.append({"id": 3, "name": "Temp", "typename": "Thermostat"})
@@ -1104,7 +1123,11 @@ class BasePlugin:
             # Trace dans le device texte "Unit Infos" (équivalent du NextCommunication cloud).
             u_txt = self.list_switchs[6]["id"] + unit["idoffset"]
             if u_txt in Devices:
-                Devices[u_txt].Update(nValue=1, sValue="Commande locale à " +
+                # Texte affiché à l'utilisateur -> il suit la langue du plugin
+                # (Mode3), comme « Prochaine synchro à » côté cloud. Le log
+                # juste au-dessus, lui, reste en français fixe.
+                Devices[u_txt].Update(nValue=1, sValue=("Commande locale à " if _is_french()
+                                                       else "Local command at ") +
                                       datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
             return True
         Domoticz.Log("Local : indisponible pour {} -> bascule cloud".format(unit.get('name')))
@@ -1591,6 +1614,44 @@ class BasePlugin:
                 Domoticz.Device(Name=name, Unit=u, TypeName=switch["typename"], Used=1).Create()
             Domoticz.Log("Plugin : device (re)créé : {} (Unit {})".format(name, u))
 
+    # Libellés du sélecteur Mode d'avant le renommage (plugin d'origine). Sert
+    # uniquement à reconnaître un device à migrer : on ne réécrit que ceux-là,
+    # jamais un sélecteur qu'un utilisateur aurait personnalisé.
+    _MODE_LEVELS_LEGACY = ("Off|Warm|Cold|Vent|Dry|Auto",
+                           "Arrêt|Chauffage|Refroidissement|Ventilation|Séchage|Auto")
+
+    def _migrate_mode_level_names(self):
+        # « Warm » et « Cold » venaient du plugin d'origine et ne sont pas le
+        # vocabulaire d'une climatisation. Les devices existants ne sont jamais
+        # recréés (voir _ensure_unit_devices), donc sans cette migration le
+        # renommage ne profiterait qu'aux nouvelles installations.
+        #
+        # Seuls les LIBELLÉS changent : les niveaux (0, 10, 20…) et leur ordre
+        # sont identiques, donc aucun script existant ne casse — sauf s'il
+        # compare le texte du niveau au lieu de sa valeur.
+        wanted = tr_levels("Off|Heating|Cooling|Fan|Drying|Auto")
+        for unit in self.list_units:
+            u = self.list_switchs[0]["id"] + unit["idoffset"]
+            if u not in Devices:
+                continue
+            try:
+                raw = (Devices[u].Options or {}).get("LevelNames", "")
+            except Exception:
+                continue
+            if raw and "|" not in raw:
+                try:
+                    raw = base64.b64decode(raw).decode("utf-8")
+                except Exception:
+                    continue
+            if raw not in self._MODE_LEVELS_LEGACY or raw == wanted:
+                continue
+            dev = Devices[u]
+            dev.Update(nValue=dev.nValue, sValue=str(dev.sValue),
+                       Options={"LevelNames": wanted, "LevelOffHidden": "false",
+                                "SelectorStyle": "1"})
+            Domoticz.Log("Plugin : libellés du sélecteur Mode mis à jour pour {} "
+                         "(les niveaux sont inchangés)".format(unit.get('name')))
+
     def melcloud_create_units(self, sync_energy=True):
         Domoticz.Log("Cloud : infos des unités : " + str(self.list_units))
         # Création idempotente, par unité : on (re)crée uniquement les devices
@@ -1599,6 +1660,9 @@ class BasePlugin:
         # ils n'étaient jamais recréés et le sync plantait (KeyError).
         for device in self.list_units:
             self._ensure_unit_devices(device)
+        # Renommage des modes : les devices déjà en place ne repassent pas par
+        # la création, il faut donc les mettre à jour explicitement.
+        self._migrate_mode_level_names()
         # Compteurs kWh : création si absents (installs neuves ET existantes)
         # puis renseignement des valeurs déjà connues via ListDevices.
         self._ensure_energy_devices()
