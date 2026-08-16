@@ -1,8 +1,14 @@
 # MELCloud Plugin
 # Author: Gysmo/schurgan/Dalonsic/ChatGPT/Claude/Bastien1307, 07.2026
-# Version: 2.2.10
+# Version: 2.2.11
 #
 # Release Notes:
+# v2.2.11 : Le sélecteur ne revient plus en arrière après une commande locale. Le
+#          compte à rebours de l'interrogation locale tournait seul : une commande
+#          envoyée juste avant son échéance était relue avant que l'adaptateur ait
+#          appliqué le changement, et l'ANCIEN état était réécrit par-dessus le
+#          device. Toute commande locale acceptée repousse désormais la relecture
+#          d'un cycle complet.
 # v2.2.10 : Correction de puissance du groupe extérieur : nouvelle constante
 #          OUTDOOR_POWER_OFFSET_W (0 par défaut, donc aucun changement de
 #          comportement), retranchée au total publié pour le groupe extérieur.
@@ -180,7 +186,7 @@
 #          Usefull if you use your Mitsubishi remote
 # v0.1   : Initial release
 """
-<plugin key="MELCloud" version="2.2.10" name="MELCloud plugin v2.2.10" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
+<plugin key="MELCloud" version="2.2.11" name="MELCloud plugin v2.2.11" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
     <params>
         <param field="Username" label="Email" width="200px" required="true" />
         <param field="Password" label="Password" width="200px" required="true" password="true"/>
@@ -266,7 +272,7 @@ import Domoticz
 # écrite en dur dans l'en-tête XML ci-dessus (attributs version et name) :
 # Domoticz lit ce bloc comme du texte, aucune variable n'y est interprétée.
 # Les trois doivent donc être mises à jour ensemble à chaque publication.
-PLUGIN_VERSION = "2.2.10"
+PLUGIN_VERSION = "2.2.11"
 
 # Couche locale : le dossier du plugin doit être dans sys.path pour importer
 # melcloud_local.py et la lib vendorée pymitsubishi/ (voir VENDORED.txt).
@@ -1099,6 +1105,26 @@ class BasePlugin:
             self.melcloud_set_json(current_unit, flag)
         return True
 
+    def _defer_local_poll(self):
+        # Repousse la prochaine interrogation locale, à appeler après une
+        # commande locale acceptée.
+        #
+        # POURQUOI : le compte à rebours de l'interrogation locale tourne seul,
+        # sans se soucier des commandes. Une commande envoyée juste avant son
+        # échéance était donc relue quelques secondes plus tard, alors que
+        # l'adaptateur n'avait pas encore appliqué le changement : le plugin
+        # relisait l'ANCIEN état et l'écrivait par-dessus le device, faisant
+        # revenir le sélecteur en arrière dans l'interface. Le temps d'un ou
+        # deux cycles de plus, l'unité suivait et l'affichage se calait. Le
+        # symptôme est aléatoire par nature (0 à un intervalle complet), et
+        # d'autant plus visible que l'adaptateur est lent à confirmer.
+        #
+        # Repartir d'un cycle complet donne à la clim le temps de s'exécuter,
+        # au lieu d'un reliquat de cycle qui peut être nul. Pas de plancher :
+        # l'intervalle choisi reste respecté, y compris court (5s), où le
+        # symptôme ne s'observe pas avec des adaptateurs rapides.
+        self.localRunCounter = max(1, int(self.local_refresh_seconds / self.heartbeat_interval))
+
     def _send_command_local(self, unit, flag):
         # Traduit le couple (unit, EffectiveFlags MELCloud) en commande locale.
         # Renvoie True si la commande est partie en local (pas de SET cloud),
@@ -1129,6 +1155,7 @@ class BasePlugin:
         if ok:
             Domoticz.Log("Local : commande envoyée à {} {} (confirmation à la prochaine interrogation)".format(
                 unit.get('name'), kwargs))
+            self._defer_local_poll()
             # Trace dans le device texte "Unit Infos" (équivalent du NextCommunication cloud).
             u_txt = self.list_switchs[6]["id"] + unit["idoffset"]
             if u_txt in Devices:

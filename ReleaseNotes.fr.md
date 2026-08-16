@@ -2,6 +2,22 @@
 
 *[🇬🇧 English](ReleaseNotes.md) · **🇫🇷 Français***
 
+## v2.2.11 — 2026-08-16 (Bastien1307, Claude)
+
+- **Le sélecteur ne revient plus en arrière après une commande locale.** On changeait
+  le mode depuis Domoticz, l'affichage revenait à l'ancienne valeur quelques secondes
+  plus tard, puis se calait sur la bonne un cycle ou deux après. La commande, elle,
+  était bien partie : le compte à rebours de l'interrogation locale tourne seul, sans
+  se soucier des commandes. Envoyée juste avant son échéance, une commande était donc
+  relue avant que l'adaptateur ait eu le temps de l'appliquer, et le plugin réécrivait
+  l'ancien état par-dessus le device. Le symptôme était aléatoire par nature, le délai
+  dépendant de l'endroit où la commande tombait dans le cycle, et d'autant plus
+  visible que l'adaptateur est lent à confirmer. Désormais, toute commande locale
+  acceptée repousse la relecture suivante d'un cycle complet, au lieu de laisser courir
+  un reliquat qui pouvait être nul. L'intervalle choisi reste respecté, il n'y a pas de
+  délai minimum imposé. Merci à andrehj pour le signalement et pour la trace de log qui
+  a permis d'identifier la cause.
+
 ## v2.2.10 — 2026-08-16 (Bastien1307, Claude)
 
 - **Correction de puissance du groupe extérieur (réglage manuel, désactivé par

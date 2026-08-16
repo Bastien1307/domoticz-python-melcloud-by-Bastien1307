@@ -2,6 +2,21 @@
 
 ***🇬🇧 English** · [🇫🇷 Français](ReleaseNotes.fr.md)*
 
+## v2.2.11 — 2026-08-16 (Bastien1307, Claude)
+
+- **The selector no longer jumps back after a local command.** You changed the mode
+  from Domoticz, the display reverted to the old value a few seconds later, then
+  settled on the right one a cycle or two after. The command itself had gone through
+  fine: the local polling countdown runs on its own, regardless of commands. Sent just
+  before it elapsed, a command was therefore read back before the adapter had time to
+  apply it, and the plugin wrote the old state over the device. The symptom was random
+  by nature, the delay depending on where the command fell in the cycle, and all the
+  more visible with an adapter that is slow to confirm. Now, any accepted local command
+  pushes the next read back by a full cycle, instead of letting a possibly empty
+  remainder run out. The chosen interval is still honoured, no minimum delay is
+  imposed. Thanks to andrehj for the report and for the log trace that made the cause
+  identifiable.
+
 ## v2.2.10 — 2026-08-16 (Bastien1307, Claude)
 
 - **Outdoor group power correction (manual setting, disabled by default).** On
