@@ -2,6 +2,22 @@
 
 ***🇬🇧 English** · [🇫🇷 Français](ReleaseNotes.fr.md)*
 
+## v2.2.10 — 2026-08-16 (Bastien1307, Claude)
+
+- **Outdoor group power correction (manual setting, disabled by default).** On
+  several multi-splits, the sum of the power values reported by the indoor units
+  exceeds what a real energy meter measures on the group's supply, by what looks
+  like a constant gap: roughly 13 to 14 W, both at standstill and while running,
+  measured on an MXZ-2F42VF3 with an ABB MID meter. The `OUTDOOR_POWER_OFFSET_W`
+  constant, at the top of the kWh counters section in `plugin.py`, is subtracted
+  from the total published for the outdoor group. It is set to **0**, so nothing
+  changes for anyone unless it is edited. It is deliberately **not** exposed in
+  the hardware page: the lead is not confirmed yet, and a value entered there
+  would look like a settled setting. Anyone wanting to try it edits the value in
+  the code and restarts Domoticz, knowing a git update will overwrite it. Note
+  also that only the **instantaneous power** is corrected, not the kWh energy
+  counter, which is built from energy readings rather than from this power.
+
 ## v2.2.9 — 2026-08-16 (Bastien1307, Claude)
 
 - **No more hardcoded French in user-facing text.** The "Unit Infos" device showed

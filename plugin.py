@@ -1,8 +1,17 @@
 # MELCloud Plugin
 # Author: Gysmo/schurgan/Dalonsic/ChatGPT/Claude/Bastien1307, 07.2026
-# Version: 2.2.9
+# Version: 2.2.10
 #
 # Release Notes:
+# v2.2.10 : Correction de puissance du groupe extérieur : nouvelle constante
+#          OUTDOOR_POWER_OFFSET_W (0 par défaut, donc aucun changement de
+#          comportement), retranchée au total publié pour le groupe extérieur.
+#          Répond à un écart CONSTANT observé entre la somme annoncée par les
+#          unités intérieures et un vrai compteur d'énergie (~13-14 W à l'arrêt
+#          comme en marche, mesuré sur un MXZ-2F42VF3 avec compteur ABB MID).
+#          Réglage manuel dans le code, non exposé dans la page matériel tant
+#          que la piste n'est pas validée. Ne corrige que la puissance, pas le
+#          cumul kWh.
 # v2.2.9 : Textes destinés à l'utilisateur : plus rien en français fixe. Le device
 #          « Unit Infos » écrivait « Commande locale à … » en dur, alors que sa
 #          voisine « Prochaine synchro à … » suivait bien la langue (Mode3) ; deux
@@ -171,7 +180,7 @@
 #          Usefull if you use your Mitsubishi remote
 # v0.1   : Initial release
 """
-<plugin key="MELCloud" version="2.2.9" name="MELCloud plugin v2.2.9" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
+<plugin key="MELCloud" version="2.2.10" name="MELCloud plugin v2.2.10" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
     <params>
         <param field="Username" label="Email" width="200px" required="true" />
         <param field="Password" label="Password" width="200px" required="true" password="true"/>
@@ -257,7 +266,7 @@ import Domoticz
 # écrite en dur dans l'en-tête XML ci-dessus (attributs version et name) :
 # Domoticz lit ce bloc comme du texte, aucune variable n'y est interprétée.
 # Les trois doivent donc être mises à jour ensemble à chaque publication.
-PLUGIN_VERSION = "2.2.9"
+PLUGIN_VERSION = "2.2.10"
 
 # Couche locale : le dossier du plugin doit être dans sys.path pour importer
 # melcloud_local.py et la lib vendorée pymitsubishi/ (voir VENDORED.txt).
@@ -1820,6 +1829,25 @@ class BasePlugin:
     ENERGY_UNIT_INDOOR_BASE = 100
     ENERGY_UNIT_OUTDOOR_BASE = 150
 
+    # Correction de puissance du groupe extérieur, en W, retranchée au total
+    # publié (résultat planché à 0). 0 = aucune correction, comportement
+    # d'origine.
+    #
+    # À QUOI ÇA SERT : sur plusieurs multi-splits, la somme des puissances
+    # annoncées par les unités intérieures dépasse ce que mesure un vrai
+    # compteur d'énergie sur l'alimentation du groupe, d'un écart qui semble
+    # CONSTANT (observé ~13-14 W à l'arrêt comme en marche, compteur ABB MID).
+    # Ce réglage permet de le compenser sans attendre.
+    #
+    # RÉGLAGE MANUEL, DÉLIBÉRÉMENT non exposé dans la page matériel : la piste
+    # n'est pas validée. Modifier la valeur ici, puis redémarrer Domoticz. Elle
+    # sera écrasée à chaque mise à jour du plugin par git.
+    #
+    # PORTÉE : puissance instantanée du groupe extérieur uniquement. Le compteur
+    # d'énergie (kWh) n'est PAS corrigé : il vient du cumul monotone construit
+    # par _energy_feed à partir des relevés d'énergie, pas de cette puissance.
+    OUTDOOR_POWER_OFFSET_W = 0
+
     def _iter_ata_devices(self, response):
         # Parcourt une réponse ListDevices et rend chaque clim (Type 0),
         # où qu'elle soit (Devices / Areas / Floors + Areas des Floors).
@@ -1952,8 +1980,11 @@ class BasePlugin:
         for j, sn in enumerate(self._outdoor_order()):
             if sn not in outdoor_totals:
                 continue
+            # OUTDOOR_POWER_OFFSET_W : correction manuelle, 0 par défaut (donc
+            # sans effet). Ne touche que la puissance, jamais le cumul kWh.
+            watts_out = outdoor_watts.get(sn, 0) - self.OUTDOOR_POWER_OFFSET_W
             self._write_energy(self.ENERGY_UNIT_OUTDOOR_BASE + j,
-                               outdoor_watts.get(sn, 0), outdoor_totals[sn])
+                               max(0, watts_out), outdoor_totals[sn])
 
     def _write_energy(self, u, watts, wh):
         # Écrit un compteur kWh avec un dernier garde-fou : ne jamais publier

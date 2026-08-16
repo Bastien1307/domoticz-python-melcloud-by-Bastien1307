@@ -2,6 +2,24 @@
 
 *[🇬🇧 English](ReleaseNotes.md) · **🇫🇷 Français***
 
+## v2.2.10 — 2026-08-16 (Bastien1307, Claude)
+
+- **Correction de puissance du groupe extérieur (réglage manuel, désactivé par
+  défaut).** Sur plusieurs multi-splits, la somme des puissances annoncées par
+  les unités intérieures dépasse ce que mesure un vrai compteur d'énergie sur
+  l'alimentation du groupe, d'un écart qui semble constant : environ 13 à 14 W,
+  aussi bien à l'arrêt qu'en marche, mesuré sur un MXZ-2F42VF3 avec un compteur
+  ABB MID. La constante `OUTDOOR_POWER_OFFSET_W`, en tête de la section des
+  compteurs kWh dans `plugin.py`, est retranchée au total publié pour le groupe
+  extérieur. Elle vaut **0**, donc rien ne change pour personne tant qu'on n'y
+  touche pas. Elle n'est volontairement **pas** exposée dans la page matériel :
+  la piste n'est pas encore validée, et une valeur saisie là serait prise pour
+  un réglage établi. Qui veut l'essayer modifie la valeur dans le code et
+  redémarre Domoticz, en sachant qu'une mise à jour par git l'écrasera. À noter
+  aussi : seule la **puissance instantanée** est corrigée, pas le compteur
+  d'énergie en kWh, qui est construit à partir des relevés d'énergie et non de
+  cette puissance.
+
 ## v2.2.9 — 2026-08-16 (Bastien1307, Claude)
 
 - **Plus aucun texte français figé côté utilisateur.** Le device « Unit Infos »
