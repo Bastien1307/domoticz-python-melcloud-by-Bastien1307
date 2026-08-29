@@ -1,8 +1,14 @@
 # MELCloud Plugin
 # Author: Gysmo/schurgan/Dalonsic/ChatGPT/Claude/Bastien1307, 07.2026
-# Version: 2.2.12
+# Version: 2.2.13
 #
 # Release Notes:
+# v2.2.13 : CORRECTIF de la 2.2.12. La température extérieure visait la plage
+#          d'Unit 200+, déjà occupée par les verrous télécommande
+#          (LOCK_UNIT_BASE) : le device n'était pas créé et la température
+#          était écrite par-dessus le sélecteur de verrou de la 1re clim.
+#          Plage déplacée en 170+, et garde-fou : on n'écrit plus que dans un
+#          device de type Température.
 # v2.2.12 : Température extérieure remontée dans un device par groupe extérieur
 #          (plage d'Unit 200+, comme les compteurs, pour ne décaler aucune
 #          installation existante). Source locale en priorité (capteur du groupe
@@ -194,7 +200,7 @@
 #          Usefull if you use your Mitsubishi remote
 # v0.1   : Initial release
 """
-<plugin key="MELCloud" version="2.2.12" name="MELCloud plugin v2.2.12" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
+<plugin key="MELCloud" version="2.2.13" name="MELCloud plugin v2.2.13" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
     <params>
         <param field="Username" label="Email" width="200px" required="true" />
         <param field="Password" label="Password" width="200px" required="true" password="true"/>
@@ -280,7 +286,7 @@ import Domoticz
 # écrite en dur dans l'en-tête XML ci-dessus (attributs version et name) :
 # Domoticz lit ce bloc comme du texte, aucune variable n'y est interprétée.
 # Les trois doivent donc être mises à jour ensemble à chaque publication.
-PLUGIN_VERSION = "2.2.12"
+PLUGIN_VERSION = "2.2.13"
 
 # Couche locale : le dossier du plugin doit être dans sys.path pour importer
 # melcloud_local.py et la lib vendorée pymitsubishi/ (voir VENDORED.txt).
@@ -1871,10 +1877,17 @@ class BasePlugin:
     # groupe extérieur (somme des clims partageant le même SN extérieur).
     ENERGY_UNIT_INDOOR_BASE = 100
     ENERGY_UNIT_OUTDOOR_BASE = 150
-    # 200+ = température extérieure par groupe extérieur. Plage dédiée, comme
+    # 170+ = température extérieure par groupe extérieur. Plage dédiée, comme
     # les compteurs : l'ajouter à list_switchs décalerait les Unit de TOUTES
     # les installations existantes (idoffset avance de len(list_switchs)).
-    TEMP_UNIT_OUTDOOR_BASE = 200
+    #
+    # Le découpage des Unit, à respecter avant d'ajouter une plage :
+    #   1..99   blocs par clim (list_switchs, idoffset)
+    #   100+    compteur kWh intérieur, un par clim
+    #   150+    compteur kWh du groupe extérieur, un par groupe
+    #   170+    température extérieure, un par groupe   <- ici
+    #   200+    verrou télécommande, un par clim (LOCK_UNIT_BASE)
+    TEMP_UNIT_OUTDOOR_BASE = 170
 
     # Correction de puissance du groupe extérieur, en W, retranchée au total
     # publié (résultat planché à 0). 0 = aucune correction, comportement
@@ -2059,8 +2072,16 @@ class BasePlugin:
             if sn not in by_outdoor:
                 continue
             u = self.TEMP_UNIT_OUTDOOR_BASE + j
-            if u in Devices:
-                self._update_if_changed(Devices[u], 0, "{:.1f}".format(by_outdoor[sn]))
+            if u not in Devices:
+                continue
+            # Garde-fou : n'écrire que dans un device de type Température. Sans
+            # lui, une plage d'Unit mal choisie écrase silencieusement le device
+            # d'un autre usage (c'est arrivé : 200 était déjà LOCK_UNIT_BASE).
+            if int(getattr(Devices[u], 'Type', 0)) != 80:
+                Domoticz.Error("Plugin : Unit {} n'est pas un device Température, "
+                               "écriture de la température extérieure annulée.".format(u))
+                continue
+            self._update_if_changed(Devices[u], 0, "{:.1f}".format(by_outdoor[sn]))
 
     def _write_energy(self, u, watts, wh):
         # Écrit un compteur kWh avec un dernier garde-fou : ne jamais publier

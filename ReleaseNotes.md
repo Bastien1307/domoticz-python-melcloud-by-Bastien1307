@@ -2,6 +2,21 @@
 
 ***🇬🇧 English** · [🇫🇷 Français](ReleaseNotes.fr.md)*
 
+## v2.2.13 — 2026-08-29 (Bastien1307, Claude)
+
+- **Fix for 2.2.12: the outdoor temperature targeted unit numbers already in use.** The
+  device was meant to start at Unit 200, which is the range of the "Remote lock"
+  selectors. As a result the temperature device was never created, the number being
+  taken already, and the temperature was written over the first air conditioner's lock
+  selector. The range now starts at 170, between the outdoor group counters and the
+  locks.
+- **Guard added.** The plugin now refuses to write a temperature anywhere other than a
+  Temperature device, and logs it. A badly chosen range can no longer silently damage a
+  device used for something else.
+- **If you installed 2.2.12:** check your remote lock selectors. The plugin refreshes
+  them on the next read; should one stay inconsistent, delete it and it will be
+  recreated when the hardware restarts.
+
 ## v2.2.12 — 2026-08-29 (Bastien1307, Claude)
 
 - **Outdoor temperature.** A device per outdoor group now shows the temperature

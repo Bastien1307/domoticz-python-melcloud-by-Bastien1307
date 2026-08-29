@@ -2,6 +2,21 @@
 
 *[🇬🇧 English](ReleaseNotes.md) · **🇫🇷 Français***
 
+## v2.2.13 — 2026-08-29 (Bastien1307, Claude)
+
+- **Correctif de la 2.2.12 : la température extérieure visait des numéros d'unité déjà
+  pris.** Le device était prévu à partir de l'Unit 200, or cette plage est celle des
+  sélecteurs « Verrou télécommande ». Conséquence : le device de température n'était
+  jamais créé, puisque le numéro était déjà occupé, et la température était écrite
+  par-dessus le verrou de la première climatisation. La plage passe à 170 et suivants,
+  entre les compteurs du groupe extérieur et les verrous.
+- **Garde-fou ajouté.** Le plugin refuse désormais d'écrire une température ailleurs
+  que dans un device de type Température, et le signale dans le journal. Une plage mal
+  choisie ne peut plus abîmer un device d'un autre usage en silence.
+- **Si vous avez installé la 2.2.12 :** vérifiez vos sélecteurs de verrou télécommande.
+  Le plugin les remet à jour de lui-même à la lecture suivante ; si l'un d'eux reste
+  incohérent, supprimez-le, il sera recréé au redémarrage du matériel.
+
 ## v2.2.12 — 2026-08-29 (Bastien1307, Claude)
 
 - **Température extérieure.** Un device par groupe extérieur affiche désormais la
