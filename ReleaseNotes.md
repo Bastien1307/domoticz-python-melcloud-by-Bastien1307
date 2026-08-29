@@ -12,6 +12,11 @@
   written and the device keeps its last known value.
 - **Consequence:** on units that do not report this measurement, the device simply
   stays empty instead of showing polar cold.
+- **Worth knowing, verified on real hardware:** the outdoor temperature is only
+  available while the **outdoor unit is actually running**. With the air conditioner
+  off, or in fan-only mode, the compressor does not start and the unit provides no
+  reading. The device then keeps its last known value, which may therefore be old. This
+  is not a weather sensor, it is the temperature the machine sees while it works.
 
 ## v2.2.13 — 2026-08-29 (Bastien1307, Claude)
 

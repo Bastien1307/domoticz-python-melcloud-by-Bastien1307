@@ -12,6 +12,11 @@
   rien n'est écrit et le device garde sa dernière valeur connue.
 - **Conséquence :** sur les unités qui ne remontent pas cette mesure, le device reste
   simplement vide, au lieu d'afficher un froid polaire.
+- **À savoir, vérifié en réel :** la température extérieure n'est disponible que
+  lorsque le **groupe extérieur tourne réellement**. Climatisation à l'arrêt, ou en
+  ventilation seule, le compresseur ne démarre pas et l'unité ne fournit aucune mesure.
+  Le device conserve alors sa dernière valeur connue, qui peut donc dater. Ce n'est pas
+  un capteur météo, c'est la température vue par la machine quand elle fonctionne.
 
 ## v2.2.13 — 2026-08-29 (Bastien1307, Claude)
 

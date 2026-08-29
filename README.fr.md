@@ -26,6 +26,12 @@ secours**.
   froid/sec, inférieur en chaud).
 - **Puissance instantanée réelle (W)** + énergie cumulée (kWh) par clim et par
   groupe extérieur (somme multi-split).
+- **Température extérieure** (un device par groupe extérieur). Attention, elle
+  n'est disponible que **quand le compresseur tourne** : la mesure vient du
+  groupe extérieur, donc clim à l'arrêt ou en ventilation seule, il n'y a
+  aucune valeur et le device conserve sa dernière lecture. Ce n'est pas un
+  capteur météo, c'est la température vue par la machine quand elle
+  fonctionne.
 - **Verrou télécommande** (sélecteur par clim, local uniquement) :
   Déverrouillé / Power / Mode / Température / Tout.
 - **Découverte réseau zéro-config** : IP trouvées par MAC (ARP + scan du LAN,
@@ -139,7 +145,8 @@ et l'explique clairement au log.
 
 Mode, Fan, Temp (consigne), Vane Horizontal, Vane Vertical, Room Temp,
 Unit Infos, + compteurs kWh (clim et groupe extérieur, avec watts réels),
-+ Verrou télécommande (non « utilisé » par défaut).
++ température extérieure (par groupe extérieur, renseignée uniquement
+compresseur en marche), + Verrou télécommande (non « utilisé » par défaut).
 
 ## Soutien
 

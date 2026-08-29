@@ -24,6 +24,11 @@ fallback**.
   poll, rounded to the nearest 0.5° step (up in cool/dry, down in heat).
 - **Real instantaneous power (W)** plus cumulative energy (kWh), per unit and
   per outdoor group (multi-split sum).
+- **Outdoor temperature** (one device per outdoor group). Note that it is only
+  available **while the compressor is running**: the reading comes from the
+  outdoor unit, so with the air conditioner off or in fan-only mode there is no
+  value at all and the device keeps its last reading. This is not a weather
+  sensor, it is the temperature the machine sees while it works.
 - **Remote-control lock** (per-unit selector, local only): Unlocked / Power /
   Mode / Temperature / All.
 - **Zero-config network discovery**: IPs resolved by MAC (ARP table + LAN scan,
@@ -133,7 +138,8 @@ says so clearly in the log.
 
 Mode, Fan, Temp (setpoint), Vane Horizontal, Vane Vertical, Room Temp, Unit
 Infos, plus kWh counters (per unit and per outdoor group, with real watts), plus
-the Remote-control lock (not "used" by default).
+the outdoor temperature (per outdoor group, only filled in while the compressor
+runs), plus the Remote-control lock (not "used" by default).
 
 ## Support
 
