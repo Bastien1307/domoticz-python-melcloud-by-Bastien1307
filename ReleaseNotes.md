@@ -2,6 +2,21 @@
 
 ***🇬🇧 English** · [🇫🇷 Français](ReleaseNotes.fr.md)*
 
+## v2.2.12 — 2026-08-29 (Bastien1307, Claude)
+
+- **Outdoor temperature.** A device per outdoor group now shows the temperature
+  measured outside. It comes from the **local** side first: the sensor belongs to the
+  outdoor unit and is relayed by the indoor units, and `pymitsubishi` already decoded
+  it without the plugin exposing it. Failing that, the cloud `OutdoorTemperature`
+  field takes over where the model provides it. As long as no unit in the group
+  reports a value, nothing is written, rather than showing a misleading 0.
+- **No existing installation is shifted.** The device sits in a dedicated Unit range
+  (200 and up), like the kWh counters. Adding it to the per-AC device list would have
+  shifted the unit numbers of every installation already in place.
+- **Side fix:** the power corrected by `OUTDOOR_POWER_OFFSET_W` is rounded to two
+  decimals. The offset accepts decimal values (13.25 for instance), and without this
+  rounding long trailing values could show up.
+
 ## v2.2.11 — 2026-08-16 (Bastien1307, Claude)
 
 - **The selector no longer jumps back after a local command.** You changed the mode

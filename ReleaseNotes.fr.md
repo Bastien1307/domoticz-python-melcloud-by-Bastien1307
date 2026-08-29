@@ -2,6 +2,21 @@
 
 *[🇬🇧 English](ReleaseNotes.md) · **🇫🇷 Français***
 
+## v2.2.12 — 2026-08-29 (Bastien1307, Claude)
+
+- **Température extérieure.** Un device par groupe extérieur affiche désormais la
+  température mesurée dehors. Elle vient en priorité du **local** : le capteur est
+  celui du groupe extérieur, relayé par les unités intérieures, et `pymitsubishi` la
+  décodait déjà sans que le plugin l'expose. À défaut, le champ `OutdoorTemperature`
+  du cloud prend le relais quand le modèle le fournit. Tant qu'aucune unité du groupe
+  ne rend de valeur, rien n'est écrit, plutôt que d'afficher un 0 trompeur.
+- **Aucune installation existante n'est décalée.** Le device occupe une plage d'Unit
+  dédiée (200 et suivants), comme les compteurs kWh. L'ajouter à la liste des devices
+  par clim aurait décalé les numéros d'unité de toutes les installations en place.
+- **Correction annexe :** la puissance corrigée par `OUTDOOR_POWER_OFFSET_W` est
+  arrondie à deux décimales. L'offset accepte les valeurs décimales (13.25 par
+  exemple), et sans cet arrondi on pouvait voir passer des valeurs à rallonge.
+
 ## v2.2.11 — 2026-08-16 (Bastien1307, Claude)
 
 - **Le sélecteur ne revient plus en arrière après une commande locale.** On changeait

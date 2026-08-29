@@ -1,8 +1,16 @@
 # MELCloud Plugin
 # Author: Gysmo/schurgan/Dalonsic/ChatGPT/Claude/Bastien1307, 07.2026
-# Version: 2.2.11
+# Version: 2.2.12
 #
 # Release Notes:
+# v2.2.12 : Température extérieure remontée dans un device par groupe extérieur
+#          (plage d'Unit 200+, comme les compteurs, pour ne décaler aucune
+#          installation existante). Source locale en priorité (capteur du groupe
+#          relayé par l'unité intérieure, exposé par melcloud_local.poll()), repli
+#          sur OutdoorTemperature côté cloud. Aucune valeur écrite tant qu'aucune
+#          unité n'en rend une. Correction annexe : la puissance corrigée par
+#          OUTDOOR_POWER_OFFSET_W est arrondie à deux décimales (l'offset accepte
+#          les décimales, ex. 13.25).
 # v2.2.11 : Le sélecteur ne revient plus en arrière après une commande locale. Le
 #          compte à rebours de l'interrogation locale tournait seul : une commande
 #          envoyée juste avant son échéance était relue avant que l'adaptateur ait
@@ -186,7 +194,7 @@
 #          Usefull if you use your Mitsubishi remote
 # v0.1   : Initial release
 """
-<plugin key="MELCloud" version="2.2.11" name="MELCloud plugin v2.2.11" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
+<plugin key="MELCloud" version="2.2.12" name="MELCloud plugin v2.2.12" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
     <params>
         <param field="Username" label="Email" width="200px" required="true" />
         <param field="Password" label="Password" width="200px" required="true" password="true"/>
@@ -272,7 +280,7 @@ import Domoticz
 # écrite en dur dans l'en-tête XML ci-dessus (attributs version et name) :
 # Domoticz lit ce bloc comme du texte, aucune variable n'y est interprétée.
 # Les trois doivent donc être mises à jour ensemble à chaque publication.
-PLUGIN_VERSION = "2.2.11"
+PLUGIN_VERSION = "2.2.12"
 
 # Couche locale : le dossier du plugin doit être dans sys.path pour importer
 # melcloud_local.py et la lib vendorée pymitsubishi/ (voir VENDORED.txt).
@@ -308,6 +316,7 @@ _TR_LABEL = {
     "Remote lock": "Verrou télécommande",
     "Consumption": "Consommation",
     "Outdoor group": "Groupe ext.",
+    "Outdoor temp": "Temp. extérieure",
 }
 
 # Jetons de niveaux (chaînes « a|b|c » des Selector Switch). Un jeton absent de
@@ -910,6 +919,10 @@ class BasePlugin:
                         # dzVents) -> toujours rafraîchie, même si le reste est
                         # rejeté, pour ne pas figer l'affichage.
                         unit['room_temp'] = response['RoomTemperature']
+                        # Température extérieure : présente selon les modèles,
+                        # d'où le .get(). Le local reste prioritaire.
+                        if response.get('OutdoorTemperature') is not None:
+                            unit['outdoor_temp'] = response['OutdoorTemperature']
                         # VALIDATION DE TRAME (remplace la garde Offline, qui
                         # était un mauvais signal - vraie ~90% du temps même quand
                         # tout va bien). Une clim réelle a TOUJOURS un mode valide
@@ -1503,6 +1516,8 @@ class BasePlugin:
         unit['vaneV'] = self._clamp_vaneV(unit, state['vaneV'])
         if state.get('room_temp') is not None:
             unit['room_temp'] = state['room_temp']
+        if state.get('outdoor_temp') is not None:
+            unit['outdoor_temp'] = state['outdoor_temp']
         unit['next_comm'] = False
         unit['_src'] = 'local'
         Domoticz.Debug("Local : interrogation {} : {}".format(unit.get('name'), state))
@@ -1813,6 +1828,7 @@ class BasePlugin:
         melcloud_unit['power'] = ""
         melcloud_unit['op_mode'] = ""
         melcloud_unit['room_temp'] = ""
+        melcloud_unit['outdoor_temp'] = None
         melcloud_unit['set_temp'] = ""
         melcloud_unit['set_fan'] = ""
         melcloud_unit['vaneH'] = ""
@@ -1855,10 +1871,14 @@ class BasePlugin:
     # groupe extérieur (somme des clims partageant le même SN extérieur).
     ENERGY_UNIT_INDOOR_BASE = 100
     ENERGY_UNIT_OUTDOOR_BASE = 150
+    # 200+ = température extérieure par groupe extérieur. Plage dédiée, comme
+    # les compteurs : l'ajouter à list_switchs décalerait les Unit de TOUTES
+    # les installations existantes (idoffset avance de len(list_switchs)).
+    TEMP_UNIT_OUTDOOR_BASE = 200
 
     # Correction de puissance du groupe extérieur, en W, retranchée au total
     # publié (résultat planché à 0). 0 = aucune correction, comportement
-    # d'origine.
+    # d'origine. Les décimales sont acceptées (13.25 est une valeur valide).
     #
     # À QUOI ÇA SERT : sur plusieurs multi-splits, la somme des puissances
     # annoncées par les unités intérieures dépasse ce que mesure un vrai
@@ -1908,8 +1928,9 @@ class BasePlugin:
         return order
 
     def _ensure_energy_devices(self):
-        # Crée les compteurs kWh manquants (idempotent : ne touche pas aux
-        # devices existants). Fonctionne installs neuves ET existantes.
+        # Crée les devices manquants rattachés aux groupes : compteurs kWh
+        # (intérieur + groupe extérieur) et température extérieure. Idempotent
+        # (ne touche pas aux devices existants), installs neuves ET existantes.
         block = len(self.list_switchs)
         for unit in self.list_units:
             idx = unit['idoffset'] // block
@@ -1924,6 +1945,11 @@ class BasePlugin:
                 Domoticz.Log("Plugin : device énergie (extérieur) créé : Groupe ext. {} (Unit {})".format(sn, u_out))
                 Domoticz.Device(Name=tr("Outdoor group") + " " + str(sn) + " - " + tr("Consumption"), Unit=u_out,
                                 TypeName="kWh", Used=1).Create()
+            u_temp = self.TEMP_UNIT_OUTDOOR_BASE + j
+            if u_temp not in Devices:
+                Domoticz.Log("Plugin : device température extérieure créé : Groupe ext. {} (Unit {})".format(sn, u_temp))
+                Domoticz.Device(Name=tr("Outdoor group") + " " + str(sn) + " - " + tr("Outdoor temp"), Unit=u_temp,
+                                TypeName="Temperature", Used=1).Create()
 
     def _energy_slot(self, unit):
         # Unit Domoticz du compteur kWh intérieur de cette clim.
@@ -2009,9 +2035,32 @@ class BasePlugin:
                 continue
             # OUTDOOR_POWER_OFFSET_W : correction manuelle, 0 par défaut (donc
             # sans effet). Ne touche que la puissance, jamais le cumul kWh.
-            watts_out = outdoor_watts.get(sn, 0) - self.OUTDOOR_POWER_OFFSET_W
+            # round() : l'offset accepte les decimales (13.25), on evite les
+            # traines flottantes du type 450.7500000000001 dans sValue.
+            watts_out = round(outdoor_watts.get(sn, 0) - self.OUTDOOR_POWER_OFFSET_W, 2)
             self._write_energy(self.ENERGY_UNIT_OUTDOOR_BASE + j,
                                max(0, watts_out), outdoor_totals[sn])
+        self._sync_outdoor_temp()
+
+    def _sync_outdoor_temp(self):
+        # Écrit la température extérieure de chaque groupe extérieur. La valeur
+        # est mesurée par le groupe et relayée par les unités intérieures : on
+        # prend donc la première unité du groupe qui en rend une. Aucune unité
+        # ne parle encore, ou capteur absent (valeur None) -> on ne touche pas
+        # au device plutôt que d'afficher un 0 trompeur.
+        by_outdoor = {}
+        for unit in self.list_units:
+            temp = unit.get('outdoor_temp')
+            if temp is None:
+                continue
+            sn = unit.get('outdoor_sn') or "?"
+            by_outdoor.setdefault(sn, float(temp))
+        for j, sn in enumerate(self._outdoor_order()):
+            if sn not in by_outdoor:
+                continue
+            u = self.TEMP_UNIT_OUTDOOR_BASE + j
+            if u in Devices:
+                self._update_if_changed(Devices[u], 0, "{:.1f}".format(by_outdoor[sn]))
 
     def _write_energy(self, u, watts, wh):
         # Écrit un compteur kWh avec un dernier garde-fou : ne jamais publier

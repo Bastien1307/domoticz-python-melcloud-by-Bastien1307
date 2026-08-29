@@ -389,7 +389,8 @@ class LocalLayer:
         """Lit l'état local et le convertit en champs « MELCloud-style ».
 
         Renvoie un dict {power, op_mode, set_temp, set_fan, vaneH, vaneV,
-        room_temp, power_w, energy_wh} ou None si le local est indisponible.
+        room_temp, outdoor_temp, power_w, energy_wh} ou None si le local est
+        indisponible.
         """
         def _read(controller):
             st = controller.state
@@ -412,12 +413,18 @@ class LocalLayer:
                 "vaneH": vane_h,
                 "vaneV": vane_v,
                 "room_temp": None,
+                "outdoor_temp": None,
                 "power_w": None,
                 "energy_wh": None,
             }
             sensors = getattr(st, "sensors", None)
             if sensors is not None and sensors.inside_temperature_1_fine is not None:
                 out["room_temp"] = float(sensors.inside_temperature_1_fine)
+            # Température extérieure : mesurée par le groupe extérieur et
+            # relayée par l'unité intérieure. None quand le capteur est absent
+            # ou muet (le parseur rend None sur la valeur sentinelle -64).
+            if sensors is not None and getattr(sensors, "outside_temperature", None) is not None:
+                out["outdoor_temp"] = float(sensors.outside_temperature)
             energy = getattr(st, "energy", None)
             if energy is not None:
                 out["power_w"] = int(getattr(energy, "power_watt", 0) or 0)
