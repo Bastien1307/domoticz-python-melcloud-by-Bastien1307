@@ -1,8 +1,12 @@
 # MELCloud Plugin
 # Author: Gysmo/schurgan/Dalonsic/ChatGPT/Claude/Bastien1307, 07.2026
-# Version: 2.2.13
+# Version: 2.2.14
 #
 # Release Notes:
+# v2.2.14 : Température extérieure : filtre de plausibilité (-40..60 °C). Le
+#          décodeur ne neutralisait que la sentinelle -64 exactement, alors que
+#          des unités rendent -63,5 quand la valeur est indisponible : le device
+#          affichait -63,5 °C. Appliqué au local ET au cloud.
 # v2.2.13 : CORRECTIF de la 2.2.12. La température extérieure visait la plage
 #          d'Unit 200+, déjà occupée par les verrous télécommande
 #          (LOCK_UNIT_BASE) : le device n'était pas créé et la température
@@ -200,7 +204,7 @@
 #          Usefull if you use your Mitsubishi remote
 # v0.1   : Initial release
 """
-<plugin key="MELCloud" version="2.2.13" name="MELCloud plugin v2.2.13" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
+<plugin key="MELCloud" version="2.2.14" name="MELCloud plugin v2.2.14" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
     <params>
         <param field="Username" label="Email" width="200px" required="true" />
         <param field="Password" label="Password" width="200px" required="true" password="true"/>
@@ -286,7 +290,7 @@ import Domoticz
 # écrite en dur dans l'en-tête XML ci-dessus (attributs version et name) :
 # Domoticz lit ce bloc comme du texte, aucune variable n'y est interprétée.
 # Les trois doivent donc être mises à jour ensemble à chaque publication.
-PLUGIN_VERSION = "2.2.13"
+PLUGIN_VERSION = "2.2.14"
 
 # Couche locale : le dossier du plugin doit être dans sys.path pour importer
 # melcloud_local.py et la lib vendorée pymitsubishi/ (voir VENDORED.txt).
@@ -927,8 +931,11 @@ class BasePlugin:
                         unit['room_temp'] = response['RoomTemperature']
                         # Température extérieure : présente selon les modèles,
                         # d'où le .get(). Le local reste prioritaire.
-                        if response.get('OutdoorTemperature') is not None:
-                            unit['outdoor_temp'] = response['OutdoorTemperature']
+                        # Même filtre de plausibilité que côté local : le
+                        # cloud recopie la valeur d'absence de l'unité.
+                        _ot = response.get('OutdoorTemperature')
+                        if _ot is not None and -40.0 <= float(_ot) <= 60.0:
+                            unit['outdoor_temp'] = float(_ot)
                         # VALIDATION DE TRAME (remplace la garde Offline, qui
                         # était un mauvais signal - vraie ~90% du temps même quand
                         # tout va bien). Une clim réelle a TOUJOURS un mode valide

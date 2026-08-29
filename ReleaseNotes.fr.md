@@ -2,6 +2,17 @@
 
 *[🇬🇧 English](ReleaseNotes.md) · **🇫🇷 Français***
 
+## v2.2.14 — 2026-08-29 (Bastien1307, Claude)
+
+- **Température extérieure : plus de valeur aberrante.** Le device pouvait afficher
+  −63,5 °C. Le décodage ne neutralisait que la valeur sentinelle −64 exactement, alors
+  que certaines unités rendent la valeur voisine quand la température extérieure n'est
+  pas disponible. Vérifié sur MFZ-KT25VG et MSZ-AY35VGK. Le plugin ne retient plus
+  qu'une valeur comprise entre −40 et 60 °C, côté local comme côté cloud ; en dehors,
+  rien n'est écrit et le device garde sa dernière valeur connue.
+- **Conséquence :** sur les unités qui ne remontent pas cette mesure, le device reste
+  simplement vide, au lieu d'afficher un froid polaire.
+
 ## v2.2.13 — 2026-08-29 (Bastien1307, Claude)
 
 - **Correctif de la 2.2.12 : la température extérieure visait des numéros d'unité déjà

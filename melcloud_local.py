@@ -421,10 +421,16 @@ class LocalLayer:
             if sensors is not None and sensors.inside_temperature_1_fine is not None:
                 out["room_temp"] = float(sensors.inside_temperature_1_fine)
             # Température extérieure : mesurée par le groupe extérieur et
-            # relayée par l'unité intérieure. None quand le capteur est absent
-            # ou muet (le parseur rend None sur la valeur sentinelle -64).
-            if sensors is not None and getattr(sensors, "outside_temperature", None) is not None:
-                out["outdoor_temp"] = float(sensors.outside_temperature)
+            # relayée par l'unité intérieure.
+            #
+            # Le parseur ne neutralise que la sentinelle -64 exactement, mais
+            # des unités rendent l'octet voisin (-63,5) quand la valeur n'est
+            # pas disponible. Mesuré sur MFZ-KT25VG et MSZ-AY35VGK. On filtre
+            # donc sur la plausibilité plutôt que sur une valeur particulière :
+            # hors de -40..60 °C, il ne s'agit pas d'une température extérieure.
+            ot = getattr(sensors, "outside_temperature", None) if sensors is not None else None
+            if ot is not None and -40.0 <= float(ot) <= 60.0:
+                out["outdoor_temp"] = float(ot)
             energy = getattr(st, "energy", None)
             if energy is not None:
                 out["power_w"] = int(getattr(energy, "power_watt", 0) or 0)

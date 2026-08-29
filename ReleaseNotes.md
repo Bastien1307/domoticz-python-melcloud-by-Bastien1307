@@ -2,6 +2,17 @@
 
 ***🇬🇧 English** · [🇫🇷 Français](ReleaseNotes.fr.md)*
 
+## v2.2.14 — 2026-08-29 (Bastien1307, Claude)
+
+- **Outdoor temperature: no more nonsense values.** The device could show −63.5 °C.
+  Decoding only neutralised the sentinel value −64 exactly, while some units return the
+  neighbouring value when the outdoor temperature is unavailable. Verified on
+  MFZ-KT25VG and MSZ-AY35VGK. The plugin now only accepts a value between −40 and
+  60 °C, from the local side as well as the cloud; outside that range nothing is
+  written and the device keeps its last known value.
+- **Consequence:** on units that do not report this measurement, the device simply
+  stays empty instead of showing polar cold.
+
 ## v2.2.13 — 2026-08-29 (Bastien1307, Claude)
 
 - **Fix for 2.2.12: the outdoor temperature targeted unit numbers already in use.** The
