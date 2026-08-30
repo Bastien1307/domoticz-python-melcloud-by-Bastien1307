@@ -2,6 +2,26 @@
 
 *[🇬🇧 English](ReleaseNotes.md) · **🇫🇷 Français***
 
+## v2.2.15 — 2026-08-30 (Bastien1307, Claude)
+
+- **Température extérieure : plus de fausse valeur quand la climatisation est à
+  l'arrêt.** La version précédente écartait les valeurs aberrantes, en s'appuyant sur
+  le fait que les unités rendent −63,5 °C quand elles n'ont rien à dire. Sauf que cette
+  valeur d'absence dépend du modèle : sur MSZ-LN25VG2, c'est **0**. Et 0 °C, en hiver,
+  est une température parfaitement crédible : aucun filtre portant sur le nombre ne
+  peut la démasquer.
+- **Le plugin ne juge donc plus la valeur, il juge la situation.** Le capteur étant
+  dans le groupe extérieur, la mesure n'a de sens que si le compresseur tourne. Elle
+  n'est retenue que si l'unité est allumée et dans un mode qui le fait démarrer,
+  autrement dit pas en ventilation seule. Le contrôle de plausibilité reste en second
+  rideau.
+- **Hors de ces conditions, la dernière valeur connue est conservée.** Domoticz n'a pas
+  d'état « inconnu » pour une température, un tel device contient toujours un nombre.
+  C'est sa date de dernière mise à jour qui renseigne : une valeur qui date de trois
+  heures se repère, un faux zéro réécrit à chaque interrogation, non. Un device tout
+  neuf affichera 0 °C jusqu'au premier démarrage du compresseur.
+- Merci à andrehj, dont les unités ont révélé le cas.
+
 ## v2.2.14 — 2026-08-29 (Bastien1307, Claude)
 
 - **Température extérieure : plus de valeur aberrante.** Le device pouvait afficher

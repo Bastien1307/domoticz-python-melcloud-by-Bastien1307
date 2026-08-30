@@ -1,8 +1,14 @@
 # MELCloud Plugin
 # Author: Gysmo/schurgan/Dalonsic/ChatGPT/Claude/Bastien1307, 07.2026
-# Version: 2.2.14
+# Version: 2.2.15
 #
 # Release Notes:
+# v2.2.15 : Température extérieure : on ne juge plus la valeur mais la SITUATION.
+#          La mesure n'est retenue que si le compresseur tourne (unité allumée,
+#          mode autre que ventilation seule). Motif : la valeur d'absence dépend
+#          du modèle, -63,5 sur MFZ-KT25VG/MSZ-AY35VGK mais 0 sur MSZ-LN25VG2, et
+#          0 °C passe évidemment tout filtre de plausibilité. Hors compresseur, la
+#          dernière valeur connue est conservée (Domoticz n'a pas d'état inconnu).
 # v2.2.14 : Température extérieure : filtre de plausibilité (-40..60 °C). Le
 #          décodeur ne neutralisait que la sentinelle -64 exactement, alors que
 #          des unités rendent -63,5 quand la valeur est indisponible : le device
@@ -204,7 +210,7 @@
 #          Usefull if you use your Mitsubishi remote
 # v0.1   : Initial release
 """
-<plugin key="MELCloud" version="2.2.14" name="MELCloud plugin v2.2.14" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
+<plugin key="MELCloud" version="2.2.15" name="MELCloud plugin v2.2.15" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
     <params>
         <param field="Username" label="Email" width="200px" required="true" />
         <param field="Password" label="Password" width="200px" required="true" password="true"/>
@@ -290,7 +296,7 @@ import Domoticz
 # écrite en dur dans l'en-tête XML ci-dessus (attributs version et name) :
 # Domoticz lit ce bloc comme du texte, aucune variable n'y est interprétée.
 # Les trois doivent donc être mises à jour ensemble à chaque publication.
-PLUGIN_VERSION = "2.2.14"
+PLUGIN_VERSION = "2.2.15"
 
 # Couche locale : le dossier du plugin doit être dans sys.path pour importer
 # melcloud_local.py et la lib vendorée pymitsubishi/ (voir VENDORED.txt).
@@ -931,11 +937,12 @@ class BasePlugin:
                         unit['room_temp'] = response['RoomTemperature']
                         # Température extérieure : présente selon les modèles,
                         # d'où le .get(). Le local reste prioritaire.
-                        # Même filtre de plausibilité que côté local : le
-                        # cloud recopie la valeur d'absence de l'unité.
-                        _ot = response.get('OutdoorTemperature')
-                        if _ot is not None and -40.0 <= float(_ot) <= 60.0:
-                            unit['outdoor_temp'] = float(_ot)
+                        # Même règle que côté local : le cloud recopie la
+                        # valeur d'absence de l'unité (voir _outdoor_temp_usable).
+                        if self._outdoor_temp_usable(response.get('Power'),
+                                                     response.get('OperationMode'),
+                                                     response.get('OutdoorTemperature')):
+                            unit['outdoor_temp'] = float(response['OutdoorTemperature'])
                         # VALIDATION DE TRAME (remplace la garde Offline, qui
                         # était un mauvais signal - vraie ~90% du temps même quand
                         # tout va bien). Une clim réelle a TOUJOURS un mode valide
@@ -1529,8 +1536,12 @@ class BasePlugin:
         unit['vaneV'] = self._clamp_vaneV(unit, state['vaneV'])
         if state.get('room_temp') is not None:
             unit['room_temp'] = state['room_temp']
-        if state.get('outdoor_temp') is not None:
-            unit['outdoor_temp'] = state['outdoor_temp']
+        # Température extérieure : uniquement compresseur en marche (voir
+        # _outdoor_temp_usable). Sinon on garde la dernière valeur connue,
+        # Domoticz n'ayant pas d'état « inconnu » pour une température.
+        if self._outdoor_temp_usable(state.get('power'), state.get('op_mode'),
+                                     state.get('outdoor_temp')):
+            unit['outdoor_temp'] = float(state['outdoor_temp'])
         unit['next_comm'] = False
         unit['_src'] = 'local'
         Domoticz.Debug("Local : interrogation {} : {}".format(unit.get('name'), state))
@@ -2061,6 +2072,39 @@ class BasePlugin:
             self._write_energy(self.ENERGY_UNIT_OUTDOOR_BASE + j,
                                max(0, watts_out), outdoor_totals[sn])
         self._sync_outdoor_temp()
+
+    # Modes MELCloud faisant tourner le compresseur : 1 Chauffage, 2 Sec,
+    # 3 Froid, 8 Auto. 7 (Ventilation) ne le démarre pas.
+    _COMPRESSOR_MODES = (1, 2, 3, 8)
+
+    @classmethod
+    def _outdoor_temp_usable(cls, power, op_mode, temp):
+        """La température extérieure lue est-elle exploitable ?
+
+        Le capteur est dans le groupe extérieur : la valeur n'a de sens que si
+        le compresseur tourne, donc unité ALLUMÉE et mode autre que ventilation
+        seule. Sinon les unités rendent une valeur d'absence, et celle-ci
+        dépend du modèle : -63,5 sur MFZ-KT25VG et MSZ-AY35VGK, mais **0** sur
+        MSZ-LN25VG2. Un filtre portant sur la valeur ne peut donc pas suffire,
+        0 °C étant une température d'hiver parfaitement crédible : c'est la
+        SITUATION qui tranche, pas le nombre.
+
+        Le garde-fou de plausibilité reste en second rideau.
+        """
+        if temp is None:
+            return False
+        try:
+            t = float(temp)
+        except (TypeError, ValueError):
+            return False
+        if not (-40.0 <= t <= 60.0):
+            return False
+        if not power:
+            return False
+        try:
+            return int(op_mode) in cls._COMPRESSOR_MODES
+        except (TypeError, ValueError):
+            return False
 
     def _sync_outdoor_temp(self):
         # Écrit la température extérieure de chaque groupe extérieur. La valeur

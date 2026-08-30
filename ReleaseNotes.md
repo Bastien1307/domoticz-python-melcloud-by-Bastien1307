@@ -2,6 +2,24 @@
 
 ***🇬🇧 English** · [🇫🇷 Français](ReleaseNotes.fr.md)*
 
+## v2.2.15 — 2026-08-30 (Bastien1307, Claude)
+
+- **Outdoor temperature: no more bogus value while the air conditioner is off.** The
+  previous version discarded nonsense values, relying on units returning −63.5 °C when
+  they have nothing to report. Except that this "no value" reading depends on the
+  model: on MSZ-LN25VG2 it is **0**. And 0 °C in winter is a perfectly credible
+  temperature, so no filter based on the number itself can unmask it.
+- **The plugin therefore no longer judges the value, it judges the situation.** The
+  sensor sits in the outdoor unit, so the reading only means something while the
+  compressor runs. It is kept only if the unit is on and in a mode that starts the
+  compressor, that is, not fan-only. The plausibility check remains as a second line of
+  defence.
+- **Outside those conditions, the last known value is kept.** Domoticz has no "unknown"
+  state for a temperature, such a device always holds a number. Its last-update time is
+  what tells you: a value three hours old is easy to spot, a fake zero rewritten on
+  every poll is not. A brand-new device will show 0 °C until the compressor first runs.
+- Thanks to andrehj, whose units revealed the case.
+
 ## v2.2.14 — 2026-08-29 (Bastien1307, Claude)
 
 - **Outdoor temperature: no more nonsense values.** The device could show −63.5 °C.
