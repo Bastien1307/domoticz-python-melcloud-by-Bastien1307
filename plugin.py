@@ -404,6 +404,7 @@ class BasePlugin:
 
     list_units = []
     energy_flags = {}
+    group_offsets = {}
     dict_devices = {}
 
     list_switchs = []
@@ -498,6 +499,8 @@ class BasePlugin:
         # Observations d'énergie par MAC (cf. _flag_energy_measurement) :
         # rechargées depuis le cache juste après, survivent aux redécouvertes.
         self.energy_flags = {}
+        # Décalage du compteur de groupe par SN : (règle, offset Wh), cf. _sync_energy_devices
+        self.group_offsets = {}
         # ensure instance-local state
         self.list_units = []
         # Bâtiments vus à la découverte cloud (mode vacances), voir _holiday_*.
@@ -1182,9 +1185,16 @@ class BasePlugin:
             Devices[Unit].Update(nValue=Devices[Unit].nValue, sValue=str(Level), Image=image)
         elif switch_type == 'Temp':
             flag = 4
-            Domoticz.Log("Action : changement de consigne à " + str(Level) + " pour "+unit['name'])
-            current_unit['set_temp'] = str(Level)
-            Devices[Unit].Update(nValue=Devices[Unit].nValue, sValue=str(Level))
+            consigne = self._clamp_set_temp(Level, current_unit.get('op_mode'))
+            if consigne != float(Level):
+                # Hors plage, la clim ignore la commande entière : on borne
+                # et on aligne tout de suite le device sur la valeur envoyée.
+                Domoticz.Log("Action : consigne {0} hors plage pour {1}, écrêtée à {2}".format(
+                    Level, unit['name'], consigne))
+            else:
+                Domoticz.Log("Action : changement de consigne à " + str(Level) + " pour "+unit['name'])
+            current_unit['set_temp'] = str(consigne)
+            Devices[Unit].Update(nValue=Devices[Unit].nValue, sValue=str(consigne))
         elif switch_type == 'Vane Horizontal':
             flag = 256
             current_unit['vaneH'] = self.domoticz_levels['vaneH'][str(Level)]
@@ -1643,6 +1653,24 @@ class BasePlugin:
         except (TypeError, ValueError):
             pass
         return vane
+
+    # Bornes de consigne par mode (1 = Chauffage, 2 = Sec, 3 = Froid, 8 = Auto).
+    # Seul le plafond chauffage (31) est mesuré (MFZ-KT25VG) ; le reste suit les
+    # valeurs usuelles Mitsubishi. Ventilation (7) : pas de consigne, pas de borne.
+    SET_TEMP_BOUNDS = {1: (10.0, 31.0), 2: (16.0, 31.0), 3: (16.0, 31.0), 8: (16.0, 31.0)}
+
+    @classmethod
+    def _clamp_set_temp(cls, temp, op_mode):
+        # Une consigne hors plage n'est pas écrêtée par la clim : elle est
+        # ignorée, avec tout le changeset. On la borne donc avant l'envoi.
+        temp = float(temp)
+        try:
+            bounds = cls.SET_TEMP_BOUNDS.get(int(op_mode))
+        except (TypeError, ValueError):
+            bounds = None
+        if not bounds:
+            return temp
+        return min(max(temp, bounds[0]), bounds[1])
 
     @staticmethod
     def _round_remote_temp(temp, op_mode):
@@ -2314,6 +2342,24 @@ class BasePlugin:
         if delta > 0:
             unit['energy_total'] += delta
 
+    def _group_carriers(self):
+        # Groupes extérieurs dont la mesure est portée par une unité "porteuse"
+        # (marqueur carries_group, cf. _flag_energy_measurement) : {sn: {macs}}.
+        # Seules les unités porteuses, ou qui ont déjà mesuré par elles-mêmes,
+        # comptent dans ce groupe. Un groupe sans porteuse n'apparaît pas : la
+        # somme de toutes ses unités reste la règle (chaque unité mesure).
+        carriers = {}
+        for unit in self.list_units:
+            mac = melcloud_local.norm_mac(unit.get('macaddr') or '')
+            if mac and self.energy_flags.get(mac, {}).get('carries_group'):
+                carriers.setdefault(unit.get('outdoor_sn') or "?", set()).add(mac)
+        for unit in self.list_units:
+            sn = unit.get('outdoor_sn') or "?"
+            mac = melcloud_local.norm_mac(unit.get('macaddr') or '')
+            if sn in carriers and mac and self.energy_flags.get(mac, {}).get('measures'):
+                carriers[sn].add(mac)
+        return carriers
+
     def _sync_energy_devices(self):
         # Met à jour les compteurs kWh : intérieur par clim + somme par groupe
         # extérieur. sValue "puissance;énergie" (W;Wh). La puissance instantanée
@@ -2322,10 +2368,18 @@ class BasePlugin:
         # jamais un relevé brut. Dirty-check via _update_if_changed.
         outdoor_totals = {}
         outdoor_watts = {}
+        carriers = self._group_carriers()
         for unit in self.list_units:
             watts = int(unit.get('power_w') or 0)
             total = unit.get('energy_total')
             sn = unit.get('outdoor_sn') or "?"
+            mac = melcloud_local.norm_mac(unit.get('macaddr') or '')
+            if sn in carriers and mac not in carriers[sn]:
+                # Multi-split dont la mesure est portée par une autre unité :
+                # celle-ci ne mesure rien (seul le pas d'arrondi de 100 Wh
+                # avance). Son compteur est figé et elle n'entre plus dans le
+                # total du groupe.
+                continue
             outdoor_watts[sn] = outdoor_watts.get(sn, 0) + watts
             if total is None:
                 # Aucune source n'a encore parlé pour cette clim : on ne touche
@@ -2341,8 +2395,17 @@ class BasePlugin:
             # round() : l'offset accepte les decimales (13.25), on evite les
             # traines flottantes du type 450.7500000000001 dans sValue.
             watts_out = round(outdoor_watts.get(sn, 0) - self.OUTDOOR_POWER_OFFSET_W, 2)
-            self._write_energy(self.ENERGY_UNIT_OUTDOOR_BASE + j,
-                               max(0, watts_out), outdoor_totals[sn])
+            u_out = self.ENERGY_UNIT_OUTDOOR_BASE + j
+            # Le compteur de groupe ne doit jamais reculer (sinon le total
+            # journalier de Domoticz est faux). Au démarrage, ou quand la
+            # règle change (une porteuse vient d'être détectée), on repart de
+            # la valeur en base et on n'ajoute que les progressions.
+            mode = sn in carriers
+            if self.group_offsets.get(sn, (None,))[0] != mode:
+                base = self._device_energy_wh(u_out) or 0.0
+                self.group_offsets[sn] = (mode, max(0.0, base - outdoor_totals[sn]))
+            self._write_energy(u_out, max(0, watts_out),
+                               outdoor_totals[sn] + self.group_offsets[sn][1])
         self._sync_outdoor_temp()
 
     # Modes MELCloud faisant tourner le compresseur : 1 Chauffage, 2 Sec,

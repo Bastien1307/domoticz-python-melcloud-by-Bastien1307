@@ -22,6 +22,16 @@
 - Pensez à activer "Accept new Hardware Devices" le temps de la première recherche.
 - **Correction : un champ Language vide ne fait plus planter la connexion au cloud**
   (l'anglais est pris à la place).
+- **Les consignes hors plage sont maintenant écrêtées.** Une clim ignore sans rien
+  dire une consigne hors de sa plage, et avec elle tous les autres réglages envoyés
+  en même temps. Le plugin borne désormais la consigne selon le mode (chaud 10–31 °C,
+  froid/sec/auto 16–31 °C), le note dans le log et aligne le device Domoticz sur la
+  valeur envoyée.
+- **Compteurs multi-split.** Quand une unité intérieure porte la mesure de tout son
+  groupe extérieur (détecté depuis la v2.2.8), le compteur du groupe suit désormais
+  cette seule unité, et le compteur des unités qui ne mesurent rien est figé (fini
+  les 100 Wh fictifs par jour). Le compteur du groupe ne recule jamais. Les
+  installations où chaque unité mesure ne changent pas.
 
 ## v2.2.16 — 2026-12-21 (Bastien1307, Claude)
 

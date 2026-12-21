@@ -22,6 +22,15 @@
 - Remember to enable "Accept new Hardware Devices" during the first search.
 - **Fix: an empty Language field no longer breaks the cloud login** (English is used
   instead).
+- **Out-of-range setpoints are now clamped.** A unit silently ignores a setpoint
+  outside its range, and with it every other setting sent at the same time. The
+  plugin now bounds the setpoint to the current mode (heat 10–31 °C, cool/dry/auto
+  16–31 °C), logs it and aligns the Domoticz device with the value sent.
+- **Multi-split energy counters.** When one indoor unit carries the measurement of
+  its whole outdoor group (detected since v2.2.8), the outdoor group counter now
+  follows that unit only, and the counter of the units that measure nothing is
+  frozen (no more fake 100 Wh a day). The group counter never goes backwards.
+  Installs where every unit measures are not affected.
 
 ## v2.2.16 — 2026-12-21 (Bastien1307, Claude)
 
