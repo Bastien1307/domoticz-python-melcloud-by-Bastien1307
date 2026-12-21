@@ -1,8 +1,15 @@
 # MELCloud Plugin
 # Author: Gysmo/schurgan/Dalonsic/ChatGPT/Claude/Bastien1307, 07.2026
-# Version: 2.2.16
+# Version: 2.2.17
 #
 # Release Notes:
+# v2.2.17 : Mode "local seul" (Mode2=local) : aucune connexion au cloud, jamais.
+#          Les clims sont trouvées en cherchant leurs adaptateurs WiFi sur le
+#          réseau (un tour complet au démarrage, puis toutes les heures tant
+#          qu'aucune n'est trouvée). Email et mot de passe deviennent
+#          facultatifs. Une clim trouvée ainsi reçoit un nom par défaut
+#          ("Clim" + fin de sa MAC), son propre groupe extérieur, et n'a ni
+#          secours cloud ni mode vacances.
 # v2.2.16 : Mode vacances MELCloud : un interrupteur "Mode vacances" par
 #          bâtiment (plage d'Unit 190+). Marche = mode vacances activé tout de
 #          suite, fin fixée à un an (MELCloud exige une date de fin) ; Arrêt =
@@ -217,10 +224,10 @@
 #          Usefull if you use your Mitsubishi remote
 # v0.1   : Initial release
 """
-<plugin key="MELCloud" version="2.2.16" name="MELCloud plugin v2.2.16" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
+<plugin key="MELCloud" version="2.2.17" name="MELCloud plugin v2.2.17" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
     <params>
-        <param field="Username" label="Email" width="200px" required="true" />
-        <param field="Password" label="Password" width="200px" required="true" password="true"/>
+        <param field="Username" label="Email (not needed in local only)" width="200px" required="false" />
+        <param field="Password" label="Password" width="200px" required="false" password="true"/>
         <param field="Mode1" label="Refresh interval wifi (local)" width="100px">
             <options>
                 <option label="Off (cloud only)" value="off"/>
@@ -236,6 +243,7 @@
         <param field="Mode5" label="Remote temp (mac=idx,mac=idx — optional)" width="300px" required="false" />
         <param field="Mode2" label="Refresh interval web (cloud)" width="100px">
             <options>
+                <option label="Local only (no cloud, LAN search)" value="local"/>
                 <option label="Off (discovery at startup, then muted)" value="off"/>
                 <option label="1m" value="60"/>
                 <option label="2m" value="120"/>
@@ -303,7 +311,7 @@ import Domoticz
 # écrite en dur dans l'en-tête XML ci-dessus (attributs version et name) :
 # Domoticz lit ce bloc comme du texte, aucune variable n'y est interprétée.
 # Les trois doivent donc être mises à jour ensemble à chaque publication.
-PLUGIN_VERSION = "2.2.16"
+PLUGIN_VERSION = "2.2.17"
 
 # Couche locale : le dossier du plugin doit être dans sys.path pour importer
 # melcloud_local.py et la lib vendorée pymitsubishi/ (voir VENDORED.txt).
@@ -442,7 +450,21 @@ class BasePlugin:
         # Cloud coupé (Mode2=off) : la découverte des clims se fait quand même UNE
         # fois au démarrage (login + ListDevices), puis plus aucune requête cloud
         # (ni interrogation d'unités, ni énergie). Voir self.cloud_muted.
-        return str(Parameters.get('Mode2', '') or '').strip().lower() == 'off'
+        # Le mode "local seul" (Mode2=local) est un cloud coupé, en plus strict.
+        return str(Parameters.get('Mode2', '') or '').strip().lower() in ('off', 'local')
+
+    def _language_code(self):
+        # Langue MELCloud (Mode3) : vide ou invalide -> 0 (anglais) au lieu de planter
+        try:
+            return int(str(Parameters.get("Mode3", "") or "").strip())
+        except ValueError:
+            return 0
+
+    def _local_only(self):
+        # Mode2=local : aucune connexion cloud, jamais, même pas pour la
+        # découverte. Les clims sont trouvées en cherchant leurs adaptateurs
+        # WiFi sur le réseau (LocalLayer.hunt_step).
+        return str(Parameters.get('Mode2', '') or '').strip().lower() == 'local'
 
     def _cache_units_complete(self):
         # Vrai si le cache a rechargé au moins une unité ET que TOUTES ont leur
@@ -459,7 +481,7 @@ class BasePlugin:
         # une fois la découverte faite (cloud_muted) : on renvoie le défaut sans
         # loguer d'avertissement « invalide ».
         raw = str(Parameters.get('Mode2', '') or '').strip()
-        if raw.lower() == 'off':
+        if raw.lower() in ('off', 'local'):
             return 300
         try:
             seconds = int(raw)
@@ -503,6 +525,10 @@ class BasePlugin:
         # Cloud coupé (Mode2=off) : passe à True une fois la découverte initiale
         # faite -> plus aucune requête cloud (unités + énergie + reconnexion).
         self.cloud_muted = False
+        # Mode "local seul" : recherche des adaptateurs en cours, et compte à
+        # rebours avant un nouveau tour quand aucune clim n'a été trouvée.
+        self.local_hunting = False
+        self.hunt_wait_beats = 0
 
         try:
             Domoticz.Debugging(int(Parameters["Mode6"]))
@@ -534,7 +560,23 @@ class BasePlugin:
         # Le check internet (Mode4) ne bloque QUE le cloud : le local n'en a
         # pas besoin. S'il n'y a pas d'internet, le heartbeat tentera plus tard.
         self.melcloud_conn = None
-        if self._cloud_disabled() and self._cache_units_complete():
+        if self._local_only():
+            # Local seul : jamais de cloud. Les clims du cache sont reprises
+            # telles quelles, puis le réseau est fouillé pour en trouver
+            # d'autres (1re install, ou clim ajoutée depuis).
+            self.cloud_muted = True
+            if self.local is None:
+                Domoticz.Error("Plugin : mode local seul (Mode2) demandé, mais la "
+                               "couche locale est indisponible (voir les logs "
+                               "'Local:' ci-dessus). Aucune clim ne sera pilotée.")
+                return True
+            if self.list_units:
+                self.melcloud_create_units(sync_energy=False)
+            self.local_hunting = True
+            Domoticz.Log("Plugin : mode local seul, aucune connexion au cloud. "
+                         "{} clim(s) en cache, recherche des autres sur le "
+                         "réseau.".format(len(self.list_units)))
+        elif self._cloud_disabled() and self._cache_units_complete():
             # Cloud coupé + cache déjà complet (toutes les unités ont leur MAC) :
             # inutile de rouvrir le cloud pour redécouvrir. On garantit les
             # devices depuis le cache (sans toucher aux compteurs kWh) et on
@@ -545,6 +587,11 @@ class BasePlugin:
             Domoticz.Log("Cloud : coupé (Mode2=off) — {} unité(s) déjà en cache "
                          "(MAC connues), découverte cloud ignorée. Cloud muet dès "
                          "le démarrage.".format(len(self.list_units)))
+        elif not str(Parameters.get('Username', '') or '').strip():
+            # Identifiants devenus facultatifs (mode local seul) : hors de ce
+            # mode, les oublier empêche toute découverte.
+            Domoticz.Error("Plugin : email MELCloud vide. Le renseigner, ou choisir "
+                           "'Local only' dans l'intervalle cloud (Mode2).")
         elif self._internet_ok():
             # NB : même Mode2=off ouvre la connexion ici si le cache est vide
             # (1re install) -> découverte des unités, puis passage muet.
@@ -647,8 +694,12 @@ class BasePlugin:
         # LAN : on déduit le(s) sous-réseau(x) des IPs des autres matériels
         # Domoticz (pont Hue, etc.) via l'API locale.
         self.local.set_subnet_hints(self._lan_hints_from_domoticz())
-        Domoticz.Log("Local : activé (interrogation locale toutes les {}s, cloud en secours toutes les {}s).".format(
-            seconds, self._cloud_refresh_seconds()))
+        if self._local_only():
+            # Local seul : pas de cloud, donc pas de secours à annoncer
+            Domoticz.Log("Local : activé (interrogation locale toutes les {}s, local seul, sans cloud).".format(seconds))
+        else:
+            Domoticz.Log("Local : activé (interrogation locale toutes les {}s, cloud en secours toutes les {}s).".format(
+                seconds, self._cloud_refresh_seconds()))
 
         # Mode5 : mapping "mac=idx,mac=idx" pour la température distante.
         raw_map = str(Parameters.get('Mode5', '') or '').strip()
@@ -1608,7 +1659,11 @@ class BasePlugin:
         return round(half_steps) / 2.0
 
     def _local_heartbeat(self):
-        if self.local is None or not self.list_units:
+        if self.local is None:
+            return
+        if self._local_only():
+            self._local_hunt_beat()
+        if not self.list_units:
             return
         # Découverte progressive tant qu'il manque des IP (1 étape par beat,
         # bornée en durée pour ne pas bloquer le thread du plugin).
@@ -1670,6 +1725,65 @@ class BasePlugin:
         if current_ips != self._local_ips_saved:
             self._local_ips_saved = dict(current_ips)
             self._persist_config_cache()
+
+    # Mode "local seul" : attente entre deux tours de recherche quand aucune
+    # clim n'a été trouvée (360 heartbeats x 10 s = 1 h).
+    HUNT_RETRY_BEATS = 360
+
+    def _local_hunt_beat(self):
+        # Une tranche de la recherche d'adaptateurs inconnus par heartbeat.
+        # Un tour complet au démarrage ; si rien n'est trouvé du tout, nouveau
+        # tour toutes les heures. Une clim ajoutée plus tard est trouvée au
+        # prochain redémarrage du plugin.
+        if not self.local_hunting:
+            if self.list_units or self.hunt_wait_beats <= 0:
+                return
+            self.hunt_wait_beats -= 1
+            if self.hunt_wait_beats > 0:
+                return
+            self.local_hunting = True
+        try:
+            done, found = self.local.hunt_step()
+        except Exception as e:
+            Domoticz.Error("Local : recherche des clims en échec : {}".format(e))
+            done, found = True, []
+        for mac, ip in found:
+            self._add_local_unit(mac, ip)
+        if done:
+            self.local_hunting = False
+            if self.list_units:
+                Domoticz.Log("Local : recherche terminée, {} clim(s) : {}".format(
+                    len(self.list_units),
+                    ", ".join(u.get('name', '?') for u in self.list_units)))
+            else:
+                self.hunt_wait_beats = self.HUNT_RETRY_BEATS
+                Domoticz.Error("Local : aucune clim trouvée sur le réseau. Vérifier que "
+                               "les adaptateurs WiFi sont sur le même réseau que "
+                               "Domoticz. Nouvel essai dans une heure.")
+
+    def _add_local_unit(self, mac, ip):
+        # Déclare une clim trouvée sur le réseau, sans le cloud. On passe par
+        # melcloud_add_unit avec une fiche minimale, pour que l'unité ait
+        # exactement les mêmes champs qu'une unité venue du cloud.
+        # Sans cloud : pas de nom (nom par défaut d'après la fin de la MAC, à
+        # renommer dans Domoticz), pas de DeviceID ni de bâtiment (donc ni
+        # secours cloud ni mode vacances), pas de modèle.
+        block = len(self.list_switchs)
+        idoffset = max([u['idoffset'] for u in self.list_units] + [-block]) + block
+        name = "Clim " + mac.replace(':', '')[-4:]
+        self.melcloud_add_unit({"DeviceName": name, "DeviceID": None,
+                                "MacAddress": mac,
+                                "SerialNumber": self.local.serials.get(mac),
+                                "BuildingID": None, "Device": {}}, idoffset)
+        # Groupe extérieur inconnu en local : un groupe par clim. Sans ça, toutes
+        # les clims tomberaient dans le même groupe "?" et leurs compteurs
+        # seraient additionnés à tort.
+        self.list_units[-1]['outdoor_sn'] = "LOCAL-" + mac
+        self.list_units[-1].pop('energy_seed', None)
+        self.local.set_units([{"mac": mac, "name": name}])
+        self.local.set_cached_ips({mac: ip})
+        Domoticz.Log("Local : nouvelle clim {} trouvée en {} (MAC {})".format(name, ip, mac))
+        self.melcloud_create_units(sync_energy=False)
 
     def _local_sync_unit(self, unit, state):
         # Recopie l'état local (déjà en valeurs MELCloud-style) dans le dict de
@@ -1875,7 +1989,7 @@ class BasePlugin:
                          "(les niveaux sont inchangés)".format(unit.get('name')))
 
     def melcloud_create_units(self, sync_energy=True):
-        Domoticz.Log("Cloud : infos des unités : " + str(self.list_units))
+        Domoticz.Log("Plugin : infos des unités : " + str(self.list_units))
         # Création idempotente, par unité : on (re)crée uniquement les devices
         # manquants. Avant, le bloc était gardé par len(Devices)==0 -> si
         # l'utilisateur supprimait les devices d'une clim (les autres restant),
@@ -1915,6 +2029,11 @@ class BasePlugin:
         # ouvrir une seconde tant qu'une est vivante (Connecting/Connected) :
         # c'est la garde qui empêche les connexions parallèles à l'origine des
         # "connexion OK" en double, de la désync d'état et du SIGABRT.
+        if self._local_only():
+            # Local seul : aucune connexion, jamais (ni découverte, ni secours
+            # d'une commande locale en échec).
+            Domoticz.Debug("Cloud : mode local seul, connexion refusée")
+            return False
         if self.melcloud_conn is not None and (self.melcloud_conn.Connecting() or self.melcloud_conn.Connected()):
             Domoticz.Debug("Cloud : connexion déjà vivante, pas de nouvelle ouverture")
             return False
@@ -1982,8 +2101,8 @@ class BasePlugin:
 
     # Étape 4
     def melcloud_login(self):
-        data = "AppVersion=1.34.12.0&Persist=True&Email={0}&Password={1}&Language={2}".format(Parameters["Username"], Parameters["Password"], int(Parameters["Mode3"]))
-        data = "AppVersion=1.31.0.0&Email={0}&Password={1}&Language={2}".format(Parameters["Username"], Parameters["Password"], int(Parameters["Mode3"]))
+        data = "AppVersion=1.34.12.0&Persist=True&Email={0}&Password={1}&Language={2}".format(Parameters["Username"], Parameters["Password"], self._language_code())
+        data = "AppVersion=1.31.0.0&Email={0}&Password={1}&Language={2}".format(Parameters["Username"], Parameters["Password"], self._language_code())
         self.melcloud_send_data(self.melcloud_urls["login"], data, "LOGIN")
         return True
 
@@ -2120,6 +2239,11 @@ class BasePlugin:
                                 TypeName="kWh", Used=1).Create()
         for j, sn in enumerate(self._outdoor_order()):
             u_out = self.ENERGY_UNIT_OUTDOOR_BASE + j
+            # Groupe inconnu (clim trouvée en local, "LOCAL-<mac>") : le nom de
+            # la clim parle plus qu'une MAC.
+            if str(sn).startswith("LOCAL-"):
+                sn = next((u['name'] for u in self.list_units
+                           if u.get('outdoor_sn') == sn), sn)
             if u_out not in Devices:
                 Domoticz.Log("Plugin : device énergie (extérieur) créé : Groupe ext. {} (Unit {})".format(sn, u_out))
                 Domoticz.Device(Name=tr("Outdoor group") + " " + str(sn) + " - " + tr("Consumption"), Unit=u_out,
@@ -2295,6 +2419,12 @@ class BasePlugin:
         self._update_if_changed(Devices[u], 0, "{};{:.0f}".format(watts, wh))
 
     def melcloud_set_json(self, unit, flag):
+        if self._local_only() or unit.get('id') is None:
+            # Clim inconnue du cloud (trouvée en local) ou local seul : pas de
+            # secours possible, la commande est perdue.
+            Domoticz.Error("Local : {} injoignable, commande non envoyée (pas de "
+                           "secours cloud en mode local seul)".format(unit.get('name')))
+            return False
         # S'assurer qu'on a des types propres
         payload = {
             "DeviceID": int(unit["id"]),

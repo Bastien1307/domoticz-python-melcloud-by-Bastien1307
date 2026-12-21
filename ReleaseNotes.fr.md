@@ -2,6 +2,27 @@
 
 *[🇬🇧 English](ReleaseNotes.md) · **🇫🇷 Français***
 
+## v2.2.17 — 2026-12-21 (Bastien1307, Claude)
+
+- **Nouveau mode "local seul", sans aucun compte MELCloud.** Dans "Refresh interval
+  web (cloud)", choisir **Local only**. Le plugin ne se connecte plus jamais au cloud,
+  même pas au démarrage. Il cherche lui-même les adaptateurs WiFi des clims sur le
+  réseau local (environ une minute par sous-réseau), puis crée leurs devices.
+- **Email et mot de passe deviennent facultatifs** (ils restent nécessaires dans les
+  autres modes). Le formulaire n'est relu qu'au redémarrage complet de Domoticz.
+- **Ce qu'on perd sans le cloud.** Les clims trouvées ainsi n'ont pas de nom (elles
+  s'appellent "Clim" suivi des 4 derniers caractères de leur MAC, à renommer dans
+  Domoticz), pas de secours cloud si l'adaptateur ne répond plus, et pas de mode
+  vacances. Le plugin ne sait pas non plus quelles clims partagent un groupe
+  extérieur (multi-split) : chaque clim a son propre compteur de groupe.
+- **Clim ajoutée plus tard** : elle est trouvée au redémarrage suivant du plugin. Si
+  aucune clim n'est trouvée, la recherche recommence toutes les heures.
+- Une installation existante peut passer en local seul sans rien perdre : les clims
+  déjà connues (nom, devices, compteurs) sont reprises telles quelles.
+- Pensez à activer "Accept new Hardware Devices" le temps de la première recherche.
+- **Correction : un champ Language vide ne fait plus planter la connexion au cloud**
+  (l'anglais est pris à la place).
+
 ## v2.2.16 — 2026-12-21 (Bastien1307, Claude)
 
 - **Nouvel interrupteur "Mode vacances", un par bâtiment MELCloud.** Marche active

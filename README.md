@@ -117,9 +117,9 @@ says so clearly in the log.
 
 | Field | Purpose |
 |---|---|
-| Email / Password | MELCloud account (used for the initial startup and the cloud fallback) |
+| Email / Password | MELCloud account (used for the initial startup and the cloud fallback); optional in `Local only` |
 | Refresh interval wifi (local) | local poll rate — 5 s to 5 min (default **30 s**); `Off` = cloud only |
-| Refresh interval web (cloud) | fallback cloud poll rate — 1 min to 10 min (default **5 min**); `Off` = cloud disabled (see below) |
+| Refresh interval web (cloud) | fallback cloud poll rate — 1 min to 10 min (default **5 min**); `Off` = cloud disabled (see below); `Local only` = never any cloud |
 | Remote temp | optional: `mac=idx,mac=idx` — Domoticz thermometer per unit (remote temperature) |
 | Language / Debug | MELCloud language / log level |
 | ID device Internet | optional: Domoticz device reflecting internet connectivity (only suspends the cloud path) |
@@ -132,6 +132,12 @@ says so clearly in the log.
 >
 > The cloud poll deliberately starts at **1 minute**: shorter intervals trigger
 > MELCloud throttling (temporary account lockout).
+>
+> **`Local only`.** No cloud connection at all, ever, and no account needed. At
+> startup the plugin searches the local network for the WiFi adapters (about one
+> minute per subnet). Units found this way are called "Clim" followed by the end of
+> their MAC (rename them in Domoticz) and have neither cloud fallback nor holiday
+> mode. A unit added later is found at the next plugin restart.
 >
 > If **both local and cloud** are `Off`, this is allowed but **no data is
 > refreshed anymore** after discovery (a warning is logged at startup).

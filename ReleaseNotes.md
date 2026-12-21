@@ -2,6 +2,27 @@
 
 ***🇬🇧 English** · [🇫🇷 Français](ReleaseNotes.fr.md)*
 
+## v2.2.17 — 2026-12-21 (Bastien1307, Claude)
+
+- **New "local only" mode, no MELCloud account needed.** In "Refresh interval web
+  (cloud)", pick **Local only**. The plugin never connects to the cloud anymore, not
+  even at startup. It searches the local network for the units' WiFi adapters by
+  itself (about one minute per subnet), then creates their devices.
+- **Email and password become optional** (they are still needed in the other modes).
+  The form is only reloaded on a full Domoticz restart.
+- **What you lose without the cloud.** Units found this way have no name (they are
+  called "Clim" followed by the last 4 characters of their MAC, rename them in
+  Domoticz), no cloud fallback if the adapter stops answering, and no holiday mode.
+  The plugin also cannot tell which units share an outdoor unit (multi-split): each
+  unit gets its own outdoor group counter.
+- **Unit added later**: it is found at the next plugin restart. If no unit is found
+  at all, the search starts again every hour.
+- An existing install can switch to local only without losing anything: the units
+  already known (name, devices, counters) are kept as they are.
+- Remember to enable "Accept new Hardware Devices" during the first search.
+- **Fix: an empty Language field no longer breaks the cloud login** (English is used
+  instead).
+
 ## v2.2.16 — 2026-12-21 (Bastien1307, Claude)
 
 - **New "Holiday mode" switch, one per MELCloud building.** On turns on the holiday

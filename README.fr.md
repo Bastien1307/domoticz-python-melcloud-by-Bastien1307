@@ -124,9 +124,9 @@ et l'explique clairement au log.
 
 | Champ | Rôle |
 |---|---|
-| Email / Password | compte MELCloud (sert au démarrage initial et au secours cloud) |
+| Email / Password | compte MELCloud (sert au démarrage initial et au secours cloud) ; facultatif en `Local only` |
 | Refresh interval wifi (local) | cadence du poll local — 5 s à 5 m (défaut **30 s**) ; `Off` = cloud uniquement |
-| Refresh interval web (cloud) | cadence du poll cloud de secours — 1 m à 10 m (défaut **5 m**) ; `Off` = cloud coupé (voir ci-dessous) |
+| Refresh interval web (cloud) | cadence du poll cloud de secours — 1 m à 10 m (défaut **5 m**) ; `Off` = cloud coupé (voir ci-dessous) ; `Local only` = jamais de cloud |
 | Remote temp | optionnel : `mac=idx,mac=idx` — thermomètre Domoticz par clim (température distante) |
 | Language / Debug | langue MELCloud / niveau de log |
 | ID device Internet | optionnel : device Domoticz témoin de la connexion internet (ne suspend que le cloud) |
@@ -139,6 +139,12 @@ et l'explique clairement au log.
 >
 > Le poll cloud commence volontairement à **1 minute** : des intervalles plus
 > courts déclenchent le *throttle* MELCloud (blocage temporaire du compte).
+>
+> **`Local only`.** Aucune connexion au cloud, jamais, et aucun compte nécessaire.
+> Le plugin cherche les adaptateurs WiFi sur le réseau local au démarrage (environ
+> une minute par sous-réseau). Les clims trouvées ainsi s'appellent "Clim" suivi de
+> la fin de leur MAC (à renommer dans Domoticz) et n'ont ni secours cloud ni mode
+> vacances. Une clim ajoutée plus tard est trouvée au redémarrage suivant du plugin.
 >
 > Si **local ET cloud** sont sur `Off`, c'est accepté mais **plus aucune donnée
 > n'est rafraîchie** après la découverte (un avertissement est logué au démarrage).

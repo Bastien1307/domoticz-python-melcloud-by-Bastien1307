@@ -128,6 +128,11 @@ class LocalLayer:
         self._scan_pool = []      # IPs candidates restantes pour la découverte
         self._scan_round = 0
         self._subnet_hints = []   # sous-réseaux fournis par le plugin (ex. via API Domoticz)
+        # Recherche d'adaptateurs INCONNUS (mode "local seul", sans cloud) :
+        # pool propre, pour ne pas perturber la redécouverte des IP connues.
+        self._hunt_pool = []
+        self._hunt_running = False
+        self.serials = {}         # mac -> numéro de série lu dans /smart
 
     def set_subnet_hints(self, ips_or_nets):
         """Indices de sous-réseaux LAN (IPs d'autres matériels Domoticz, etc.).
@@ -254,7 +259,12 @@ class LocalLayer:
             api.api_timeout = (1.5, 3)
             controller = MitsubishiController(api=api)
             state = controller.fetch_status()
-            return norm_mac(state.mac) if getattr(state, "mac", None) else None
+            if not getattr(state, "mac", None):
+                return None
+            mac = norm_mac(state.mac)
+            if getattr(state, "serial", ""):
+                self.serials[mac] = state.serial
+            return mac
         except Exception:
             return None
         finally:
@@ -320,6 +330,50 @@ class LocalLayer:
             if mac in self.units and not self.units[mac]["ip"]:
                 self._adopt(mac, ip)
         return all(u["ip"] for u in self.units.values())
+
+    def hunt_step(self, max_probes=8):
+        """Recherche des adaptateurs que le plugin ne connaît pas encore (mode
+        "local seul" : aucune liste cloud pour les annoncer).
+
+        Un tour complet des /24 candidats, par tranches de max_probes adresses
+        à chaque appel. Toute adresse dont le port 80 répond ET dont /smart
+        renvoie une MAC est retenue. Renvoie (fini, nouveaux) où nouveaux est
+        une liste de (mac, ip) jamais vus ; fini passe à True en fin de tour.
+        """
+        if not self._hunt_running:
+            subnets = self._candidate_subnets()
+            self._hunt_pool = []
+            for net in subnets:
+                self._hunt_pool.extend(str(h) for h in net.hosts())
+            if not self._hunt_pool:
+                self.error("Local : impossible de deviner le sous-réseau (conteneur "
+                           "isolé ?) — recherche des clims impossible.")
+                return True, []
+            self._hunt_running = True
+            self.log("Local : recherche des clims sur le réseau ({} adresses : {}), "
+                     "environ {} min".format(
+                         len(self._hunt_pool), ", ".join(str(n) for n in subnets),
+                         max(1, len(self._hunt_pool) * 10 // max_probes // 60)))
+        taken, opened = 0, []
+        while self._hunt_pool and taken < max_probes:
+            ip = self._hunt_pool.pop(0)
+            taken += 1
+            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            s.settimeout(0.3)
+            try:
+                if s.connect_ex((ip, 80)) == 0:
+                    opened.append(ip)
+            finally:
+                s.close()
+        found = []
+        for ip in opened:
+            mac = self._identify(ip)
+            if mac and mac not in self.units:
+                found.append((mac, ip))
+        if not self._hunt_pool:
+            self._hunt_running = False
+            return True, found
+        return False, found
 
     def revoke_ip(self, mac):
         """Révoque une IP qui ne répond plus (elle sera redécouverte)."""
