@@ -7,7 +7,8 @@
 - **New "local only" mode, no MELCloud account needed.** In "Refresh interval web
   (cloud)", pick **Local only**. The plugin never connects to the cloud anymore, not
   even at startup. It searches the local network for the units' WiFi adapters by
-  itself (about one minute per subnet), then creates their devices.
+  itself (under a minute per subnet: 64 addresses are tested at once), then creates
+  their devices. Finding an adapter whose address changed is just as fast.
 - **Email and password become optional** (they are still needed in the other modes).
   The form is only reloaded on a full Domoticz restart.
 - **What you lose without the cloud.** Units found this way have no name (they are

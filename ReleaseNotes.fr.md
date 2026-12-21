@@ -7,7 +7,9 @@
 - **Nouveau mode "local seul", sans aucun compte MELCloud.** Dans "Refresh interval
   web (cloud)", choisir **Local only**. Le plugin ne se connecte plus jamais au cloud,
   même pas au démarrage. Il cherche lui-même les adaptateurs WiFi des clims sur le
-  réseau local (environ une minute par sous-réseau), puis crée leurs devices.
+  réseau local (moins d'une minute par sous-réseau, 64 adresses testées à la fois),
+  puis crée leurs devices. Retrouver un adaptateur qui a changé d'adresse est aussi
+  rapide.
 - **Email et mot de passe deviennent facultatifs** (ils restent nécessaires dans les
   autres modes). Le formulaire n'est relu qu'au redémarrage complet de Domoticz.
 - **Ce qu'on perd sans le cloud.** Les clims trouvées ainsi n'ont pas de nom (elles

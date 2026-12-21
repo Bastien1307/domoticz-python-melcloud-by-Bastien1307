@@ -23,6 +23,7 @@ Ce module n'importe PAS Domoticz : les logs passent par des callbacks injectés
 
 import ipaddress
 import re
+import select
 import socket
 import subprocess
 import sys
@@ -100,6 +101,49 @@ def norm_mac(mac):
 
 def _noop(_msg):
     pass
+
+
+# Adresses testées par heartbeat pendant une recherche. Les connexions partent
+# toutes en même temps (non bloquantes) : un /24 se balaie en 4 heartbeats au
+# lieu d'environ 5 minutes quand les adresses étaient testées une par une.
+PROBE_BATCH = 64
+
+
+def probe_port80(ips, timeout=0.3):
+    """Renvoie les adresses de `ips` dont le port 80 accepte une connexion.
+
+    Toutes les connexions sont lancées d'un coup puis attendues ensemble :
+    la durée totale reste de l'ordre de `timeout`, quel que soit leur nombre.
+    """
+    pending, opened = {}, []
+    for ip in ips:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.setblocking(False)
+        try:
+            s.connect_ex((ip, 80))
+            pending[s] = ip
+        except OSError:
+            s.close()
+    deadline = time.monotonic() + timeout
+    try:
+        while pending:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                break
+            _, ready, _ = select.select([], list(pending), [], left)
+            if not ready:
+                break
+            for s in ready:
+                ip = pending.pop(s)
+                if s.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR) == 0:
+                    opened.append(ip)
+                s.close()
+    finally:
+        for s in pending:
+            s.close()
+    # Ordre d'origine conservé (lisibilité des logs)
+    order = {ip: n for n, ip in enumerate(ips)}
+    return sorted(opened, key=order.get)
 
 
 class LocalLayer:
@@ -280,7 +324,7 @@ class LocalLayer:
         self.log("Local : clim {} trouvée en {} (vérifiée par MAC)".format(
             self.units[mac]["name"], ip))
 
-    def discovery_step(self, max_probes=8):
+    def discovery_step(self, max_probes=PROBE_BATCH):
         """Une étape de découverte (appelée au heartbeat tant qu'il manque des IP).
 
         1) table ARP (gratuit) ; 2) sinon, balayage progressif des /24 candidats :
@@ -314,24 +358,16 @@ class LocalLayer:
                 self._scan_round, len(self._scan_pool),
                 ", ".join(str(n) for n in subnets)))
 
-        taken, opened = 0, []
-        while self._scan_pool and taken < max_probes:
-            ip = self._scan_pool.pop(0)
-            taken += 1
-            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            s.settimeout(0.3)
-            try:
-                if s.connect_ex((ip, 80)) == 0:
-                    opened.append(ip)
-            finally:
-                s.close()
+        batch = self._scan_pool[:max_probes]
+        del self._scan_pool[:max_probes]
+        opened = probe_port80(batch)
         for ip in opened:
             mac = self._identify(ip)
             if mac in self.units and not self.units[mac]["ip"]:
                 self._adopt(mac, ip)
         return all(u["ip"] for u in self.units.values())
 
-    def hunt_step(self, max_probes=8):
+    def hunt_step(self, max_probes=PROBE_BATCH):
         """Recherche des adaptateurs que le plugin ne connaît pas encore (mode
         "local seul" : aucune liste cloud pour les annoncer).
 
@@ -353,18 +389,10 @@ class LocalLayer:
             self.log("Local : recherche des clims sur le réseau ({} adresses : {}), "
                      "environ {} min".format(
                          len(self._hunt_pool), ", ".join(str(n) for n in subnets),
-                         max(1, len(self._hunt_pool) * 10 // max_probes // 60)))
-        taken, opened = 0, []
-        while self._hunt_pool and taken < max_probes:
-            ip = self._hunt_pool.pop(0)
-            taken += 1
-            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            s.settimeout(0.3)
-            try:
-                if s.connect_ex((ip, 80)) == 0:
-                    opened.append(ip)
-            finally:
-                s.close()
+                         max(1, -(-len(self._hunt_pool) // max_probes) * 10 // 60)))
+        batch = self._hunt_pool[:max_probes]
+        del self._hunt_pool[:max_probes]
+        opened = probe_port80(batch)
         found = []
         for ip in opened:
             mac = self._identify(ip)
