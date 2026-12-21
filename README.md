@@ -31,6 +31,8 @@ fallback**.
   sensor, it is the temperature the machine sees while it works.
 - **Remote-control lock** (per-unit selector, local only): Unlocked / Power /
   Mode / Temperature / All.
+- **Holiday mode** (one switch per MELCloud building, cloud only), to turn the
+  MELCloud holiday mode on or off.
 - **Zero-config network discovery**: IPs resolved by MAC (ARP table + LAN scan,
   subnets inferred from the other Domoticz hardware — works inside a bridged
   Docker container too). Identity is **always verified by MAC** before any
@@ -139,7 +141,8 @@ says so clearly in the log.
 Mode, Fan, Temp (setpoint), Vane Horizontal, Vane Vertical, Room Temp, Unit
 Infos, plus kWh counters (per unit and per outdoor group, with real watts), plus
 the outdoor temperature (per outdoor group, only filled in while the compressor
-runs), plus the Remote-control lock (not "used" by default).
+runs), plus the Remote-control lock (not "used" by default), plus one Holiday
+mode switch per building.
 
 ## Support
 

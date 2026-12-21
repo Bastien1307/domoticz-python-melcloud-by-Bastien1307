@@ -34,6 +34,8 @@ secours**.
   fonctionne.
 - **Verrou télécommande** (sélecteur par clim, local uniquement) :
   Déverrouillé / Power / Mode / Température / Tout.
+- **Mode vacances** (un interrupteur par bâtiment MELCloud, cloud uniquement), pour
+  activer ou couper le mode vacances de MELCloud.
 - **Découverte réseau zéro-config** : IP trouvées par MAC (ARP + scan du LAN,
   sous-réseaux déduits des autres matériels Domoticz — fonctionne aussi en
   conteneur Docker bridge), identité **toujours vérifiée par MAC** avant tout
@@ -146,7 +148,8 @@ et l'explique clairement au log.
 Mode, Fan, Temp (consigne), Vane Horizontal, Vane Vertical, Room Temp,
 Unit Infos, + compteurs kWh (clim et groupe extérieur, avec watts réels),
 + température extérieure (par groupe extérieur, renseignée uniquement
-compresseur en marche), + Verrou télécommande (non « utilisé » par défaut).
+compresseur en marche), + Verrou télécommande (non « utilisé » par défaut),
++ un interrupteur Mode vacances par bâtiment.
 
 ## Soutien
 

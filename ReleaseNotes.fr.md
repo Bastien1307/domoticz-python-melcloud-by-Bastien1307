@@ -2,6 +2,22 @@
 
 *[🇬🇧 English](ReleaseNotes.md) · **🇫🇷 Français***
 
+## v2.2.16 — 2026-12-21 (Bastien1307, Claude)
+
+- **Nouvel interrupteur "Mode vacances", un par bâtiment MELCloud.** Marche active
+  tout de suite le mode vacances défini dans MELCloud, Arrêt le coupe. MELCloud exige
+  une date de fin, Marche la fixe donc à un an (en pratique le mode dure jusqu'à ce
+  que vous le coupiez).
+- **Cloud uniquement.** MELCloud n'offre aucun équivalent en local. Avec le cloud
+  coupé (paramètre "Refresh interval web (cloud)" sur Off), l'interrupteur est refusé et revient à son
+  état précédent, avec une explication dans le log. Même chose si MELCloud rejette
+  la demande.
+- **Suit les changements faits dans l'appli MELCloud** (mode vacances réglé sur tout
+  le bâtiment, pas clim par clim). L'état est relu au démarrage
+  et à chaque rafraîchissement de l'énergie par le cloud (toutes les 30 min, mais
+  seulement si au moins une clim n'est pas joignable en local).
+- Merci à manjh pour la demande.
+
 ## v2.2.15 — 2026-08-30 (Bastien1307, Claude)
 
 - **Température extérieure : plus de fausse valeur quand la climatisation est à

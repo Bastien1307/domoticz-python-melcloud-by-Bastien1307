@@ -1,8 +1,15 @@
 # MELCloud Plugin
 # Author: Gysmo/schurgan/Dalonsic/ChatGPT/Claude/Bastien1307, 07.2026
-# Version: 2.2.15
+# Version: 2.2.16
 #
 # Release Notes:
+# v2.2.16 : Mode vacances MELCloud : un interrupteur "Mode vacances" par
+#          bâtiment (plage d'Unit 190+). Marche = mode vacances activé tout de
+#          suite, fin fixée à un an (MELCloud exige une date de fin) ; Arrêt =
+#          mode vacances coupé. Fonction CLOUD seule (aucun équivalent local) :
+#          refusée quand le cloud est coupé (Mode2=off). L'état est relu dans
+#          ListDevices à la découverte et à chaque rafraîchissement d'énergie,
+#          pour suivre un changement fait depuis l'appli MELCloud.
 # v2.2.15 : Température extérieure : on ne juge plus la valeur mais la SITUATION.
 #          La mesure n'est retenue que si le compresseur tourne (unité allumée,
 #          mode autre que ventilation seule). Motif : la valeur d'absence dépend
@@ -210,7 +217,7 @@
 #          Usefull if you use your Mitsubishi remote
 # v0.1   : Initial release
 """
-<plugin key="MELCloud" version="2.2.15" name="MELCloud plugin v2.2.15" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
+<plugin key="MELCloud" version="2.2.16" name="MELCloud plugin v2.2.16" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
     <params>
         <param field="Username" label="Email" width="200px" required="true" />
         <param field="Password" label="Password" width="200px" required="true" password="true"/>
@@ -296,7 +303,7 @@ import Domoticz
 # écrite en dur dans l'en-tête XML ci-dessus (attributs version et name) :
 # Domoticz lit ce bloc comme du texte, aucune variable n'y est interprétée.
 # Les trois doivent donc être mises à jour ensemble à chaque publication.
-PLUGIN_VERSION = "2.2.15"
+PLUGIN_VERSION = "2.2.16"
 
 # Couche locale : le dossier du plugin doit être dans sys.path pour importer
 # melcloud_local.py et la lib vendorée pymitsubishi/ (voir VENDORED.txt).
@@ -333,6 +340,7 @@ _TR_LABEL = {
     "Consumption": "Consommation",
     "Outdoor group": "Groupe ext.",
     "Outdoor temp": "Temp. extérieure",
+    "Holiday mode": "Mode vacances",
 }
 
 # Jetons de niveaux (chaînes « a|b|c » des Selector Switch). Un jeton absent de
@@ -384,6 +392,7 @@ class BasePlugin:
     melcloud_urls["list_unit"] = "/Mitsubishi.Wifi.Client/User/ListDevices"
     melcloud_urls["set_unit"] = "/Mitsubishi.Wifi.Client/Device/SetAta"
     melcloud_urls["unit_info"] = "/Mitsubishi.Wifi.Client/Device/Get"
+    melcloud_urls["holiday_set"] = "/Mitsubishi.Wifi.Client/HolidayMode/Update"
 
     list_units = []
     energy_flags = {}
@@ -469,6 +478,9 @@ class BasePlugin:
         self.energy_flags = {}
         # ensure instance-local state
         self.list_units = []
+        # Bâtiments vus à la découverte cloud (mode vacances), voir _holiday_*.
+        self.buildings = []
+        self.holiday_pending = None
 
         self.heartbeat_interval = 10  # secondes
         Domoticz.Heartbeat(self.heartbeat_interval)
@@ -890,6 +902,10 @@ class BasePlugin:
                 # Repartir d'une liste propre : évite les doublons d'unités
                 # (clim traitée 2x) si un re-login survient.
                 self.list_units = []
+                try:
+                    self._holiday_read_buildings(response, create=True)
+                except Exception as e:
+                    Domoticz.Error("Cloud : lecture du mode vacances impossible ({})".format(e))
                 idoffset = 0
                 Domoticz.Log("Cloud : trouvé " + str(len(response)) + " bâtiment(s)")
                 for building in response:
@@ -1006,6 +1022,13 @@ class BasePlugin:
                                 self._energy_feed(unit, d.get("CurrentEnergyConsumed") or 0, 'cloud')
                             break
                 self._sync_energy_devices()
+                # Même réponse : on y relit l'état du mode vacances.
+                try:
+                    self._holiday_read_buildings(response, create=False)
+                except Exception as e:
+                    Domoticz.Error("Cloud : lecture du mode vacances impossible ({})".format(e))
+            elif self.melcloud_state == "HOLIDAY":
+                self._holiday_answer(response)
             else:
                 Domoticz.Log("Cloud : état non implémenté : " + self.melcloud_state)
         else:
@@ -1021,6 +1044,8 @@ class BasePlugin:
             # Backoff : sur erreurs HTTP répétées (500/429...), on espace les
             # requêtes pour ne pas marteler l'API MelCloud. On repousse la
             # prochaine interrogation de +60s par erreur consécutive, plafonné à 10 min.
+            if self.melcloud_state == "HOLIDAY":
+                self._holiday_answer(None)
             self.http_error_count = getattr(self, 'http_error_count', 0) + 1
             backoff_beats = min(self.http_error_count * 6, 60)  # 6 heartbeats = 60s ; cap 600s
             self.runCounter = max(self.runCounter, backoff_beats)
@@ -1034,6 +1059,9 @@ class BasePlugin:
         # uniquement (le cloud MELCloud ne l'expose pas).
         if Unit >= self.LOCK_UNIT_BASE:
             return self._command_remote_lock(Unit, Level)
+        # Interrupteurs "Mode vacances" (Unit 190+) : fonction cloud seule.
+        if Unit >= self.HOLIDAY_UNIT_BASE:
+            return self._command_holiday(Unit, Command)
         # Les compteurs kWh (Unit >= 100) ne sont pas des interrupteurs : la
         # logique switch ci-dessous planterait (unité introuvable). On ignore.
         if Unit >= self.ENERGY_UNIT_INDOOR_BASE:
@@ -1296,6 +1324,125 @@ class BasePlugin:
                         unit.get('name')))
                 break
         return True
+
+    # --- Mode vacances MELCloud (cloud seul) ----------------------------------
+    # Un interrupteur par bâtiment, plage 190+ (voir le découpage des Unit plus
+    # bas, à côté de TEMP_UNIT_OUTDOOR_BASE). API relevée dans l'appli web
+    # MELCloud et testée le 2026-12-03 : POST HolidayMode/Update, dates en
+    # heure locale, date de fin obligatoire.
+    HOLIDAY_UNIT_BASE = 190
+    HOLIDAY_DURATION_DAYS = 365
+
+    def _holiday_read_buildings(self, response, create):
+        # Relit la liste des bâtiments et leur état HMEnabled dans une réponse
+        # ListDevices. create=True (découverte) : crée les interrupteurs absents.
+        if not isinstance(response, list):
+            return
+        buildings = []
+        for i, building in enumerate(response):
+            if not isinstance(building, dict):
+                continue
+            ids = [d.get("DeviceID") for d in self._iter_ata_devices([building])
+                   if d.get("DeviceID") is not None]
+            buildings.append({"id": building.get("ID"), "name": building.get("Name") or "MELCloud",
+                              "tz": building.get("TimeZone"), "device_ids": ids,
+                              "enabled": bool(building.get("HMEnabled")),
+                              "unit": self.HOLIDAY_UNIT_BASE + i})
+        if not buildings:
+            return
+        self.buildings = buildings
+        for b in buildings:
+            u = b["unit"]
+            if u >= self.LOCK_UNIT_BASE:
+                Domoticz.Error("Cloud : trop de bâtiments, mode vacances ignoré pour {}".format(b["name"]))
+                continue
+            if u not in Devices:
+                if not create:
+                    continue
+                Domoticz.Device(Name=b["name"] + " - " + tr("Holiday mode"), Unit=u,
+                                TypeName="Switch", Image=9, Used=1).Create()
+                # Création refusée ("Accepter les nouveaux dispositifs" coupé
+                # dans Domoticz) : on passe, sans bloquer la découverte.
+                if u not in Devices:
+                    continue
+                Domoticz.Log("Plugin : device mode vacances créé : {} (Unit {})".format(b["name"], u))
+            # Une commande en attente de réponse fait foi sur l'ancien état lu.
+            if self.holiday_pending and self.holiday_pending[0] == u:
+                continue
+            n = 1 if b["enabled"] else 0
+            self._update_if_changed(Devices[u], n, "On" if n else "Off")
+
+    def _holiday_body(self, b, enabled):
+        now = datetime.now()
+        try:
+            end = now.replace(year=now.year + 1)
+        except ValueError:  # 29 février
+            end = now.replace(year=now.year + 1, day=28)
+        def d(t):
+            return {"Year": t.year, "Month": t.month, "Day": t.day,
+                    "Hour": t.hour, "Minute": t.minute, "Second": 0}
+        # Cible = le BÂTIMENT (et non la liste de ses clims) : testé le
+        # 2026-12-21, c'est la seule façon pour que HMEnabled du bâtiment dans
+        # ListDevices suive (activé par Devices, il restait à False).
+        tz = {"Buildings": [b["id"]], "Floors": [], "Areas": [], "Devices": []}
+        if b.get("tz") is not None:
+            tz["TimeZone"] = b["tz"]
+        return {"Enabled": bool(enabled), "StartDate": d(now), "EndDate": d(end),
+                "HMTimeZones": [tz], "SkipPage1": True}
+
+    def _command_holiday(self, Unit, Command):
+        b = next((x for x in self.buildings if x["unit"] == Unit), None)
+        enabled = str(Command).strip().lower() == "on"
+        refus = None
+        if self.cloud_muted:
+            refus = ("le mode vacances passe par le cloud MELCloud, coupé ici (Mode2=off)")
+        elif b is None or not b["device_ids"]:
+            refus = "bâtiment inconnu (découverte cloud pas encore faite)"
+        # NB : melcloud_state peut rester "UNITS_INIT" longtemps (clims servies
+        # en local, plus aucune requête cloud) : seuls comptent la clé de
+        # session et une connexion vivante.
+        elif (self.melcloud_key is None or self.melcloud_state in ("LOGIN_FAILED", "LOGIN")
+              or self.melcloud_conn is None
+              or not (self.melcloud_conn.Connecting() or self.melcloud_conn.Connected())):
+            refus = "cloud MELCloud pas prêt, réessayer dans un moment"
+        if refus:
+            Domoticz.Error("Cloud : mode vacances refusé : " + refus + ".")
+            if Unit in Devices:
+                prev = 1 if (b and b["enabled"]) else 0
+                Devices[Unit].Update(nValue=prev, sValue="On" if prev else "Off")
+            return True
+        body = self._holiday_body(b, enabled)
+        Domoticz.Log("Cloud : mode vacances {} pour le bâtiment {}{}".format(
+            "ACTIVÉ" if enabled else "COUPÉ", b["name"],
+            " (fin {:04d}-{:02d}-{:02d})".format(body["EndDate"]["Year"], body["EndDate"]["Month"],
+                                                  body["EndDate"]["Day"]) if enabled else ""))
+        Devices[Unit].Update(nValue=1 if enabled else 0, sValue="On" if enabled else "Off")
+        self.holiday_pending = (Unit, enabled)
+        self.melcloud_send_data_json(self.melcloud_urls["holiday_set"],
+                                     json.dumps(body, separators=(",", ":")), "HOLIDAY")
+        return True
+
+    def _holiday_answer(self, response):
+        # Réponse à HolidayMode/Update (None = erreur HTTP). Succès : l'état
+        # mémorisé suit. Échec : l'interrupteur revient à l'état d'avant.
+        # Réponse d'une autre requête (UNIT_INFO/SET) arrivée entre-temps : on
+        # attend encore la nôtre.
+        if isinstance(response, dict) and "DeviceID" in response:
+            return
+        pending, self.holiday_pending = self.holiday_pending, None
+        if not pending:
+            return
+        Unit, enabled = pending
+        b = next((x for x in self.buildings if x["unit"] == Unit), None)
+        if isinstance(response, dict) and response.get("Success"):
+            if b:
+                b["enabled"] = enabled
+            Domoticz.Log("Cloud : mode vacances confirmé par MELCloud ({}).".format("actif" if enabled else "coupé"))
+            return
+        Domoticz.Error("Cloud : mode vacances refusé par MELCloud : {}".format(str(response)[:200]))
+        if Unit in Devices:
+            prev = 1 if (b and b["enabled"]) else 0
+            Devices[Unit].Update(nValue=prev, sValue="On" if prev else "Off")
 
     def onNotification(self, Name, Subject, Text, Status, Priority, Sound, ImageFile):
         # Callback standard Domoticz : non exploité par ce plugin (aucune logique
@@ -1822,7 +1969,7 @@ class BasePlugin:
                        'Host': self.melcloud_baseurl,
                        'User-Agent': 'Domoticz/1.0',
                        'X-MitsContextKey': self.melcloud_key}
-            if state == "SET":
+            if state in ("SET", "HOLIDAY"):
                 self.melcloud_conn.Send({'Verb': 'POST', 'URL': url, 'Headers': headers, 'Data': values})
             else:
                 self.melcloud_conn.Send({'Verb': 'GET', 'URL': url, 'Headers': headers, 'Data': values})
@@ -1904,6 +2051,7 @@ class BasePlugin:
     #   100+    compteur kWh intérieur, un par clim
     #   150+    compteur kWh du groupe extérieur, un par groupe
     #   170+    température extérieure, un par groupe   <- ici
+    #   190+    mode vacances, un par bâtiment (HOLIDAY_UNIT_BASE)
     #   200+    verrou télécommande, un par clim (LOCK_UNIT_BASE)
     TEMP_UNIT_OUTDOOR_BASE = 170
 

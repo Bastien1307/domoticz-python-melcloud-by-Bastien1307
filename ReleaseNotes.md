@@ -2,6 +2,20 @@
 
 ***🇬🇧 English** · [🇫🇷 Français](ReleaseNotes.fr.md)*
 
+## v2.2.16 — 2026-12-21 (Bastien1307, Claude)
+
+- **New "Holiday mode" switch, one per MELCloud building.** On turns on the holiday
+  mode set up in MELCloud right away, Off turns it off. MELCloud requires an end date,
+  so On sets it one year ahead (in practice the mode lasts until you switch it off).
+- **Cloud only.** MELCloud offers no local equivalent. With the cloud disabled
+  ("Refresh interval web (cloud)" set to Off) the switch is refused and goes back to its previous state,
+  with an explanation in the log. Same thing if MELCloud rejects the request.
+- **Follows changes made in the MELCloud app** (holiday mode set on the whole
+  building, not unit by unit). The state is read back at startup and
+  on every cloud energy refresh (every 30 min, but only when at least one unit is
+  not reachable locally).
+- Thanks to manjh for the request.
+
 ## v2.2.15 — 2026-08-30 (Bastien1307, Claude)
 
 - **Outdoor temperature: no more bogus value while the air conditioner is off.** The
