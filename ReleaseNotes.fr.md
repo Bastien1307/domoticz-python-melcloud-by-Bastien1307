@@ -2,6 +2,20 @@
 
 *[🇬🇧 English](ReleaseNotes.md) · **🇫🇷 Français***
 
+## v2.2.18 — 2026-12-22 (Bastien1307, Claude)
+
+- **Correction de puissance par mode.** La puissance annoncée par les clims peut dépasser
+  celle d'un vrai compteur d'énergie. Un décalage et un facteur se règlent maintenant pour
+  chaque mode (arrêt, chauffage, froid, sec, ventilation, auto). Lancer
+  `python3 power_correction.py` dans le dossier du plugin et répondre aux questions, sans
+  redémarrage.
+- Les réglages sont dans `power_correction.json`, que les mises à jour ne touchent pas.
+  Sans ce fichier, rien ne change. `OUTDOOR_POWER_OFFSET_W` dans `plugin.py` marche
+  toujours, mais il est ignoré dès que le fichier existe.
+- Seule la puissance (W) du groupe extérieur est corrigée, pas son compteur (kWh).
+- **Correction : les compteurs d'énergie ne plantent plus quand la couche locale ne peut
+  pas être chargée** (apparu en v2.2.17).
+
 ## v2.2.17 — 2026-12-21 (Bastien1307, Claude)
 
 - **Nouveau mode "local seul", sans aucun compte MELCloud.** Dans "Refresh interval

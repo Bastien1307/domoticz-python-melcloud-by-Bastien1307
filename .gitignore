@@ -13,3 +13,7 @@ tests/
 # Cache local du plugin (généré au runtime dans le dossier userdata)
 *.cache
 *.log
+
+# Réglages de l'utilisateur, à ne jamais écraser par une mise à jour
+power_correction.json
+power_correction.json.tmp

@@ -1,8 +1,13 @@
 # MELCloud Plugin
 # Author: Gysmo/schurgan/Dalonsic/ChatGPT/Claude/Bastien1307, 07.2026
-# Version: 2.2.17
+# Version: 2.2.18
 #
 # Release Notes:
+# v2.2.18 : Correction de puissance du groupe extérieur réglable par mode
+#          (décalage + facteur), dans power_correction.json. Le fichier se crée
+#          avec "python3 power_correction.py" et survit aux mises à jour.
+#          Corrige aussi un plantage des compteurs quand la couche locale ne
+#          se charge pas (régression de la 2.2.17).
 # v2.2.17 : Mode "local seul" (Mode2=local) : aucune connexion au cloud, jamais.
 #          Les clims sont trouvées en cherchant leurs adaptateurs WiFi sur le
 #          réseau (un tour complet au démarrage, puis toutes les heures tant
@@ -224,7 +229,7 @@
 #          Usefull if you use your Mitsubishi remote
 # v0.1   : Initial release
 """
-<plugin key="MELCloud" version="2.2.17" name="MELCloud plugin v2.2.17" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
+<plugin key="MELCloud" version="2.2.18" name="MELCloud plugin v2.2.18" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
     <params>
         <param field="Username" label="Email (not needed in local only)" width="200px" required="false" />
         <param field="Password" label="Password" width="200px" required="false" password="true"/>
@@ -311,7 +316,7 @@ import Domoticz
 # écrite en dur dans l'en-tête XML ci-dessus (attributs version et name) :
 # Domoticz lit ce bloc comme du texte, aucune variable n'y est interprétée.
 # Les trois doivent donc être mises à jour ensemble à chaque publication.
-PLUGIN_VERSION = "2.2.17"
+PLUGIN_VERSION = "2.2.18"
 
 # Couche locale : le dossier du plugin doit être dans sys.path pour importer
 # melcloud_local.py et la lib vendorée pymitsubishi/ (voir VENDORED.txt).
@@ -323,6 +328,7 @@ try:
 except Exception as _e:  # ne doit jamais empêcher le mode cloud de fonctionner
     melcloud_local = None
     _MELCLOUD_LOCAL_IMPORT_ERROR = str(_e)
+import power_correction
 
 
 # ---------------------------------------------------------------------------
@@ -405,6 +411,8 @@ class BasePlugin:
     list_units = []
     energy_flags = {}
     group_offsets = {}
+    power_settings = None
+    power_stamp = None
     dict_devices = {}
 
     list_switchs = []
@@ -501,6 +509,9 @@ class BasePlugin:
         self.energy_flags = {}
         # Décalage du compteur de groupe par SN : (règle, offset Wh), cf. _sync_energy_devices
         self.group_offsets = {}
+        # Correction de puissance par mode, cf. _power_correction
+        self.power_settings = None
+        self.power_stamp = None
         # ensure instance-local state
         self.list_units = []
         # Bâtiments vus à la découverte cloud (mode vacances), voir _holiday_*.
@@ -2212,9 +2223,9 @@ class BasePlugin:
     # CONSTANT (observé ~13-14 W à l'arrêt comme en marche, compteur ABB MID).
     # Ce réglage permet de le compenser sans attendre.
     #
-    # RÉGLAGE MANUEL, DÉLIBÉRÉMENT non exposé dans la page matériel : la piste
-    # n'est pas validée. Modifier la valeur ici, puis redémarrer Domoticz. Elle
-    # sera écrasée à chaque mise à jour du plugin par git.
+    # ANCIEN RÉGLAGE, gardé pour ceux qui l'utilisent déjà. Il ne sert que si
+    # power_correction.json n'existe pas. Préférer ce fichier (python3
+    # power_correction.py) : un réglage par mode, conservé aux mises à jour.
     #
     # PORTÉE : puissance instantanée du groupe extérieur uniquement. Le compteur
     # d'énergie (kWh) n'est PAS corrigé : il vient du cumul monotone construit
@@ -2342,6 +2353,40 @@ class BasePlugin:
         if delta > 0:
             unit['energy_total'] += delta
 
+    @staticmethod
+    def _mac_key(unit):
+        # MAC normalisée, clé de energy_flags. Vide si la couche locale n'a pas
+        # pu être chargée : aucun marqueur n'existe alors, on reste en somme.
+        if melcloud_local is None:
+            return ''
+        return melcloud_local.norm_mac(unit.get('macaddr') or '')
+
+    def _power_correction(self):
+        # Réglages de power_correction.json : {mode: (décalage, facteur)}, ou
+        # None sans fichier. Relu dès que le fichier change, sans redémarrage.
+        # Fichier invalide : on garde les derniers réglages valides.
+        try:
+            st = os.stat(power_correction.CONFIG_FILE)
+            stamp = (st.st_mtime_ns, st.st_size)
+        except OSError:
+            stamp = None
+        if stamp == self.power_stamp:
+            return self.power_settings
+        self.power_stamp = stamp
+        if stamp is None:
+            self.power_settings = None
+            Domoticz.Log("Énergie : power_correction.json supprimé, plus de correction par mode")
+            return None
+        try:
+            self.power_settings = power_correction.load(power_correction.CONFIG_FILE)
+            Domoticz.Log("Énergie : correction de puissance chargée : {}".format(
+                ", ".join("{} (décalage {:g} W, facteur {:g})".format(m, o, k)
+                          for m, (o, k) in self.power_settings.items()) or "aucune"))
+        except (OSError, ValueError) as e:
+            Domoticz.Error("Énergie : power_correction.json ignoré ({}). Le recréer avec "
+                           "python3 power_correction.py".format(e))
+        return self.power_settings
+
     def _group_carriers(self):
         # Groupes extérieurs dont la mesure est portée par une unité "porteuse"
         # (marqueur carries_group, cf. _flag_energy_measurement) : {sn: {macs}}.
@@ -2350,12 +2395,12 @@ class BasePlugin:
         # somme de toutes ses unités reste la règle (chaque unité mesure).
         carriers = {}
         for unit in self.list_units:
-            mac = melcloud_local.norm_mac(unit.get('macaddr') or '')
+            mac = self._mac_key(unit)
             if mac and self.energy_flags.get(mac, {}).get('carries_group'):
                 carriers.setdefault(unit.get('outdoor_sn') or "?", set()).add(mac)
         for unit in self.list_units:
             sn = unit.get('outdoor_sn') or "?"
-            mac = melcloud_local.norm_mac(unit.get('macaddr') or '')
+            mac = self._mac_key(unit)
             if sn in carriers and mac and self.energy_flags.get(mac, {}).get('measures'):
                 carriers[sn].add(mac)
         return carriers
@@ -2369,11 +2414,12 @@ class BasePlugin:
         outdoor_totals = {}
         outdoor_watts = {}
         carriers = self._group_carriers()
+        settings = self._power_correction()
         for unit in self.list_units:
             watts = int(unit.get('power_w') or 0)
             total = unit.get('energy_total')
             sn = unit.get('outdoor_sn') or "?"
-            mac = melcloud_local.norm_mac(unit.get('macaddr') or '')
+            mac = self._mac_key(unit)
             if sn in carriers and mac not in carriers[sn]:
                 # Multi-split dont la mesure est portée par une autre unité :
                 # celle-ci ne mesure rien (seul le pas d'arrondi de 100 Wh
@@ -2390,11 +2436,15 @@ class BasePlugin:
         for j, sn in enumerate(self._outdoor_order()):
             if sn not in outdoor_totals:
                 continue
-            # OUTDOOR_POWER_OFFSET_W : correction manuelle, 0 par défaut (donc
-            # sans effet). Ne touche que la puissance, jamais le cumul kWh.
-            # round() : l'offset accepte les decimales (13.25), on evite les
-            # traines flottantes du type 450.7500000000001 dans sValue.
-            watts_out = round(outdoor_watts.get(sn, 0) - self.OUTDOOR_POWER_OFFSET_W, 2)
+            # Ne touche que la puissance, jamais le cumul kWh. Le mode se juge
+            # sur TOUTES les clims du groupe : l'unité porteuse peut être à
+            # l'arrêt pendant qu'une autre fait tourner le compresseur.
+            raw_w = outdoor_watts.get(sn, 0)
+            if settings is None:
+                watts_out = max(0, round(raw_w - self.OUTDOOR_POWER_OFFSET_W, 2))
+            else:
+                watts_out = power_correction.apply(raw_w, settings, power_correction.group_mode(
+                    [u for u in self.list_units if (u.get('outdoor_sn') or "?") == sn]))
             u_out = self.ENERGY_UNIT_OUTDOOR_BASE + j
             # Le compteur de groupe ne doit jamais reculer (sinon le total
             # journalier de Domoticz est faux). Au démarrage, ou quand la
@@ -2404,7 +2454,7 @@ class BasePlugin:
             if self.group_offsets.get(sn, (None,))[0] != mode:
                 base = self._device_energy_wh(u_out) or 0.0
                 self.group_offsets[sn] = (mode, max(0.0, base - outdoor_totals[sn]))
-            self._write_energy(u_out, max(0, watts_out),
+            self._write_energy(u_out, watts_out,
                                outdoor_totals[sn] + self.group_offsets[sn][1])
         self._sync_outdoor_temp()
 

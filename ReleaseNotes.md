@@ -2,6 +2,19 @@
 
 ***🇬🇧 English** · [🇫🇷 Français](ReleaseNotes.fr.md)*
 
+## v2.2.18 — 2026-12-22 (Bastien1307, Claude)
+
+- **Power correction per mode.** The power reported by the units can be higher than
+  what a real energy meter shows. You can now set an offset and a factor for each mode
+  (off, heating, cooling, drying, fan, auto). Run `python3 power_correction.py` in the
+  plugin folder and answer the questions, no restart needed.
+- The settings are stored in `power_correction.json`, which plugin updates do not touch.
+  Without this file nothing changes. `OUTDOOR_POWER_OFFSET_W` in `plugin.py` still works,
+  but is ignored as soon as the file exists.
+- Only the power (W) of the outdoor group is corrected, not its energy counter (kWh).
+- **Fix: energy counters no longer crash when the local layer cannot be loaded**
+  (introduced in v2.2.17).
+
 ## v2.2.17 — 2026-12-21 (Bastien1307, Claude)
 
 - **New "local only" mode, no MELCloud account needed.** In "Refresh interval web

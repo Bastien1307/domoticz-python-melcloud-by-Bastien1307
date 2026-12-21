@@ -25,7 +25,9 @@ secours**.
   valeur ré-injectée à chaque poll, arrondie au pas de 0,5° (supérieur en
   froid/sec, inférieur en chaud).
 - **Puissance instantanée réelle (W)** + énergie cumulée (kWh) par clim et par
-  groupe extérieur (somme multi-split).
+  groupe extérieur. Sur certains multi-splits, une seule clim mesure tout le
+  groupe : le compteur du groupe suit alors cette clim, et le compteur d'une clim
+  qui ne mesure rien reste figé (on peut le masquer dans Domoticz).
 - **Température extérieure** (un device par groupe extérieur). Attention, elle
   n'est disponible que **quand le compresseur tourne** : la mesure vient du
   groupe extérieur, donc clim à l'arrêt ou en ventilation seule, il n'y a
@@ -148,6 +150,19 @@ et l'explique clairement au log.
 >
 > Si **local ET cloud** sont sur `Off`, c'est accepté mais **plus aucune donnée
 > n'est rafraîchie** après la découverte (un avertissement est logué au démarrage).
+
+## Correction de puissance (facultatif)
+
+Si un vrai compteur d'énergie affiche moins que le plugin, lancer dans son dossier :
+
+```bash
+python3 power_correction.py
+```
+
+Le script demande un décalage et un facteur par mode, puis écrit `power_correction.json`.
+Puissance publiée = puissance annoncée x facteur - décalage. Le plugin prend le fichier en
+compte tout seul, et les mises à jour n'y touchent pas. La même correction s'applique à
+tous les groupes extérieurs, sur la puissance (W) seulement, pas sur le compteur (kWh).
 
 ## Devices créés (par clim)
 

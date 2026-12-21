@@ -23,7 +23,9 @@ fallback**.
   (`mac=idx` parameter) instead of its built-in sensor — re-injected on every
   poll, rounded to the nearest 0.5° step (up in cool/dry, down in heat).
 - **Real instantaneous power (W)** plus cumulative energy (kWh), per unit and
-  per outdoor group (multi-split sum).
+  per outdoor group. On some multi-splits, a single indoor unit measures the whole
+  group: the group counter then follows that unit, and the counter of a unit that
+  measures nothing stays frozen (you can hide it in Domoticz).
 - **Outdoor temperature** (one device per outdoor group). Note that it is only
   available **while the compressor is running**: the reading comes from the
   outdoor unit, so with the air conditioner off or in fan-only mode there is no
@@ -141,6 +143,19 @@ says so clearly in the log.
 >
 > If **both local and cloud** are `Off`, this is allowed but **no data is
 > refreshed anymore** after discovery (a warning is logged at startup).
+
+## Power correction (optional)
+
+If a real energy meter shows less than the plugin, run this in the plugin folder:
+
+```bash
+python3 power_correction.py
+```
+
+It asks for an offset and a factor per mode, then writes `power_correction.json`.
+Published power = reported power x factor - offset. The plugin picks up the file by
+itself, and updates do not touch it. The same correction applies to every outdoor group,
+to the power (W) only, not to the energy counter (kWh).
 
 ## Devices created (per unit)
 
