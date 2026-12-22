@@ -1,8 +1,11 @@
 # MELCloud Plugin
 # Author: Gysmo/schurgan/Dalonsic/ChatGPT/Claude/Bastien1307, 07.2026
-# Version: 2.2.18
+# Version: 2.2.19
 #
 # Release Notes:
+# v2.2.19 : Cache (unités, IP, repères de compteurs) encodé en base64 : Domoticz
+#          avant 2026.2 n'échappe pas les guillemets et ne pouvait pas le
+#          relire ("JSONtoPython Parse Error"). Un cache abîmé est réécrit.
 # v2.2.18 : Correction de puissance du groupe extérieur réglable par mode
 #          (décalage + facteur), dans power_correction.json. Le fichier se crée
 #          avec "python3 power_correction.py" et survit aux mises à jour.
@@ -229,7 +232,7 @@
 #          Usefull if you use your Mitsubishi remote
 # v0.1   : Initial release
 """
-<plugin key="MELCloud" version="2.2.18" name="MELCloud plugin v2.2.18" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
+<plugin key="MELCloud" version="2.2.19" name="MELCloud plugin v2.2.19" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
     <params>
         <param field="Username" label="Email (not needed in local only)" width="200px" required="false" />
         <param field="Password" label="Password" width="200px" required="false" password="true"/>
@@ -316,7 +319,7 @@ import Domoticz
 # écrite en dur dans l'en-tête XML ci-dessus (attributs version et name) :
 # Domoticz lit ce bloc comme du texte, aucune variable n'y est interprétée.
 # Les trois doivent donc être mises à jour ensemble à chaque publication.
-PLUGIN_VERSION = "2.2.18"
+PLUGIN_VERSION = "2.2.19"
 
 # Couche locale : le dossier du plugin doit être dans sys.path pour importer
 # melcloud_local.py et la lib vendorée pymitsubishi/ (voir VENDORED.txt).
@@ -763,22 +766,38 @@ class BasePlugin:
             self.internetWasDown = False
         return True
 
+    @staticmethod
+    def _cache_encode(value):
+        # Domoticz avant 2026.2 n'échappe pas les guillemets des chaînes rangées
+        # dans Configuration : le JSON enregistré devient illisible. Le base64
+        # n'en contient aucun.
+        return base64.b64encode(json.dumps(value).encode('utf-8')).decode('ascii')
+
+    @staticmethod
+    def _cache_decode(cfg, key, default):
+        # Lit une valeur du cache : base64 (v2.2.19 et suivantes) ou JSON brut
+        # (versions précédentes). Absente ou illisible : valeur par défaut.
+        raw = cfg.get(key)
+        if not raw:
+            return default
+        try:
+            if raw[0] not in '[{':
+                raw = base64.b64decode(raw, validate=True).decode('utf-8')
+            value = json.loads(raw)
+        except Exception:
+            return default
+        return value if isinstance(value, type(default)) else default
+
     def _load_config_cache(self):
         # Recharge unités + IP depuis Domoticz.Configuration : démarrage possible
         # sans cloud. Le cloud (UNITS_INIT) rafraîchira/écrasera à son retour.
         try:
-            cfg = Domoticz.Configuration()
+            # None quand Domoticz n'arrive pas à relire la configuration.
+            cfg = Domoticz.Configuration() or {}
         except Exception:
             cfg = {}
-        units = []
-        try:
-            units = json.loads(cfg.get('units_cache', '[]'))
-        except Exception:
-            units = []
-        try:
-            self.energy_flags = json.loads(cfg.get('energy_flags', '{}')) or {}
-        except Exception:
-            self.energy_flags = {}
+        units = self._cache_decode(cfg, 'units_cache', [])
+        self.energy_flags = self._cache_decode(cfg, 'energy_flags', {})
         if units and not self.list_units:
             self.list_units = units
             for u in self.list_units:
@@ -793,10 +812,7 @@ class BasePlugin:
         if self.local:
             self.local.set_units([{"mac": u.get('macaddr'), "name": u.get('name')}
                                   for u in self.list_units if u.get('macaddr')])
-            try:
-                ips = json.loads(cfg.get('local_ips', '{}'))
-            except Exception:
-                ips = {}
+            ips = self._cache_decode(cfg, 'local_ips', {})
             self._local_ips_saved = dict(ips)
             self.local.set_cached_ips(ips)
 
@@ -809,13 +825,13 @@ class BasePlugin:
             # La découverte cloud (UNITS_INIT) repart d'une list_units vide, ces
             # observations lentes y seraient perdues — cf.
             # _flag_energy_measurement.
-            payload = {'units_cache': json.dumps(units),
-                       'energy_flags': json.dumps(self.energy_flags)}
+            payload = {'units_cache': self._cache_encode(units),
+                       'energy_flags': self._cache_encode(self.energy_flags)}
             if self.local:
-                payload['local_ips'] = json.dumps(self.local.get_ips())
-            cfg = Domoticz.Configuration()
-            cfg.update(payload)
-            Domoticz.Configuration(cfg)
+                payload['local_ips'] = self._cache_encode(self.local.get_ips())
+            # Écrit sans relire avant : une configuration abîmée se relit None et
+            # bloquerait la réparation. Le plugin n'y range que ces clés.
+            Domoticz.Configuration(payload)
         except Exception as e:
             Domoticz.Debug("Cache : persistance impossible ({})".format(e))
 

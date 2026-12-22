@@ -2,6 +2,14 @@
 
 *[🇬🇧 English](ReleaseNotes.md) · **🇫🇷 Français***
 
+## v2.2.19 — 2026-12-22 (Bastien1307, Claude)
+
+- **Correction : erreur "JSONtoPython Parse Error" sur `units_cache`** dans le journal, avec
+  Domoticz 2026.1 et versions précédentes. Le cache du plugin (unités, adresses IP, repères
+  des compteurs) y était illisible, donc perdu à chaque redémarrage.
+- Un cache abîmé est réécrit tout seul. L'erreur peut encore apparaître au premier
+  démarrage, avant cette réécriture. Un cache lisible est conservé à la mise à jour.
+
 ## v2.2.18 — 2026-12-22 (Bastien1307, Claude)
 
 - **Correction de puissance par mode.** La puissance annoncée par les clims peut dépasser
