@@ -157,6 +157,16 @@ Published power = reported power x factor - offset. The plugin picks up the file
 itself, and updates do not touch it. The same correction applies to every outdoor group,
 to the power (W) only, not to the energy counter (kWh).
 
+If instead the MELCloud report shows more kWh than the plugin, the same script asks for an
+energy factor per unit (name or MAC address), stored in the `energy` section:
+
+```json
+{"energy": {"Office": 5.75}}
+```
+
+Factor = MELCloud report kWh / plugin kWh, over several full days. Only new kWh are
+multiplied, the history does not change.
+
 ## Devices created (per unit)
 
 Mode, Fan, Temp (setpoint), Vane Horizontal, Vane Vertical, Room Temp, Unit

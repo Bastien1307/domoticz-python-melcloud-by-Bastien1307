@@ -1,8 +1,12 @@
 # MELCloud Plugin
 # Author: Gysmo/schurgan/Dalonsic/ChatGPT/Claude/Bastien1307, 07.2026
-# Version: 2.2.19
+# Version: 2.2.20
 #
 # Release Notes:
+# v2.2.20 : Coefficient d'énergie par clim (section "energy" de
+#          power_correction.json), appliqué aux seuls nouveaux kWh. Pour les
+#          clims dont le compteur brut est inférieur au rapport MELCloud
+#          (EnergyCorrectionActive = True).
 # v2.2.19 : Cache (unités, IP, repères de compteurs) encodé en base64 : Domoticz
 #          avant 2026.2 n'échappe pas les guillemets et ne pouvait pas le
 #          relire ("JSONtoPython Parse Error"). Un cache abîmé est réécrit.
@@ -232,7 +236,7 @@
 #          Usefull if you use your Mitsubishi remote
 # v0.1   : Initial release
 """
-<plugin key="MELCloud" version="2.2.19" name="MELCloud plugin v2.2.19" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
+<plugin key="MELCloud" version="2.2.20" name="MELCloud plugin v2.2.20" author="gysmo schurgan dalonsic ChatGPT Claude Bastien1307" wikilink="https://github.com/Bastien1307/domoticz-python-melcloud" externallink="http://www.melcloud.com">
     <params>
         <param field="Username" label="Email (not needed in local only)" width="200px" required="false" />
         <param field="Password" label="Password" width="200px" required="false" password="true"/>
@@ -319,7 +323,7 @@ import Domoticz
 # écrite en dur dans l'en-tête XML ci-dessus (attributs version et name) :
 # Domoticz lit ce bloc comme du texte, aucune variable n'y est interprétée.
 # Les trois doivent donc être mises à jour ensemble à chaque publication.
-PLUGIN_VERSION = "2.2.19"
+PLUGIN_VERSION = "2.2.20"
 
 # Couche locale : le dossier du plugin doit être dans sys.path pour importer
 # melcloud_local.py et la lib vendorée pymitsubishi/ (voir VENDORED.txt).
@@ -512,6 +516,8 @@ class BasePlugin:
         self.energy_flags = {}
         # Décalage du compteur de groupe par SN : (règle, offset Wh), cf. _sync_energy_devices
         self.group_offsets = {}
+        # Coefficients d'énergie par clim : {nom ou MAC: coefficient}
+        self.energy_factors = {}
         # Correction de puissance par mode, cf. _power_correction
         self.power_settings = None
         self.power_stamp = None
@@ -2367,7 +2373,11 @@ class BasePlugin:
             return
         delta = raw - prev_ref
         if delta > 0:
-            unit['energy_total'] += delta
+            # Coefficient par clim (1 sans réglage) : seules les progressions
+            # sont multipliées, l'historique déjà en base ne bouge pas.
+            self._power_correction()
+            unit['energy_total'] += delta * power_correction.energy_factor(
+                self.energy_factors, unit.get('name'), unit.get('macaddr'))
 
     @staticmethod
     def _mac_key(unit):
@@ -2391,13 +2401,22 @@ class BasePlugin:
         self.power_stamp = stamp
         if stamp is None:
             self.power_settings = None
-            Domoticz.Log("Énergie : power_correction.json supprimé, plus de correction par mode")
+            self.energy_factors = {}
+            Domoticz.Log("Énergie : power_correction.json supprimé, plus de correction")
             return None
         try:
-            self.power_settings = power_correction.load(power_correction.CONFIG_FILE)
+            self.power_settings, self.energy_factors = power_correction.load(
+                power_correction.CONFIG_FILE)
             Domoticz.Log("Énergie : correction de puissance chargée : {}".format(
                 ", ".join("{} (décalage {:g} W, facteur {:g})".format(m, o, k)
-                          for m, (o, k) in self.power_settings.items()) or "aucune"))
+                          for m, (o, k) in (self.power_settings or {}).items()) or "aucune"))
+            for key, factor in self.energy_factors.items():
+                if any(power_correction.matches(key, u.get('name'), u.get('macaddr'))
+                       for u in self.list_units):
+                    Domoticz.Log("Énergie : {}, nouveaux kWh multipliés par {:g}".format(key, factor))
+                else:
+                    Domoticz.Error("Énergie : aucune clim connue pour l'instant sous \"{}\", coefficient "
+                                   "{:g} sans effet (vérifier power_correction.json)".format(key, factor))
         except (OSError, ValueError) as e:
             Domoticz.Error("Énergie : power_correction.json ignoré ({}). Le recréer avec "
                            "python3 power_correction.py".format(e))

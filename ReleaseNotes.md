@@ -2,6 +2,15 @@
 
 ***🇬🇧 English** · [🇫🇷 Français](ReleaseNotes.fr.md)*
 
+## v2.2.20 — 2026-12-23 (Bastien1307, Claude)
+
+- **Energy (kWh) factor per unit.** On some units, the counter read by the plugin moves much
+  slower than the MELCloud report (`EnergyCorrectionActive` = True on the MELCloud side). You
+  can now set a factor for each unit, with `python3 power_correction.py` or directly in
+  `power_correction.json`: `{"energy": {"Office": 5.75}}` (unit name or MAC address).
+- Only new kWh are multiplied, the history does not change. The outdoor group counter
+  follows. Power (W) is not affected. Without this setting nothing changes.
+
 ## v2.2.19 — 2026-12-22 (Bastien1307, Claude)
 
 - **Fix: "JSONtoPython Parse Error" on `units_cache`** in the log, with Domoticz 2026.1 and

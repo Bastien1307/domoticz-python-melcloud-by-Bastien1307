@@ -2,6 +2,16 @@
 
 *[🇬🇧 English](ReleaseNotes.md) · **🇫🇷 Français***
 
+## v2.2.20 — 2026-12-23 (Bastien1307, Claude)
+
+- **Coefficient d'énergie (kWh) par clim.** Sur certaines clims, le compteur lu par le
+  plugin avance beaucoup moins que le rapport MELCloud (`EnergyCorrectionActive` = True côté
+  MELCloud). Un coefficient se règle maintenant pour chaque clim, avec
+  `python3 power_correction.py` ou directement dans `power_correction.json` :
+  `{"energy": {"Bureau": 5.75}}` (nom de la clim ou adresse MAC).
+- Seuls les nouveaux kWh sont multipliés, l'historique ne change pas. Le compteur du groupe
+  extérieur suit. La puissance (W) n'est pas concernée. Sans réglage, rien ne change.
+
 ## v2.2.19 — 2026-12-22 (Bastien1307, Claude)
 
 - **Correction : erreur "JSONtoPython Parse Error" sur `units_cache`** dans le journal, avec

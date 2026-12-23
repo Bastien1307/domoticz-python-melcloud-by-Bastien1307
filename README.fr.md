@@ -164,6 +164,16 @@ Puissance publiée = puissance annoncée x facteur - décalage. Le plugin prend 
 compte tout seul, et les mises à jour n'y touchent pas. La même correction s'applique à
 tous les groupes extérieurs, sur la puissance (W) seulement, pas sur le compteur (kWh).
 
+Si au contraire le rapport MELCloud affiche plus de kWh que le plugin, le même script demande
+un coefficient d'énergie par clim (nom ou adresse MAC), rangé dans la section `energy` :
+
+```json
+{"energy": {"Bureau": 5.75}}
+```
+
+Coefficient = kWh du rapport MELCloud / kWh du plugin, sur plusieurs jours complets. Seuls les
+nouveaux kWh sont multipliés, l'historique ne change pas.
+
 ## Devices créés (par clim)
 
 Mode, Fan, Temp (consigne), Vane Horizontal, Vane Vertical, Room Temp,
